@@ -1,0 +1,201 @@
+'use client';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useStore } from '@/lib/store';
+import type { Seg } from '@/lib/types';
+import BotonImprimir, { imprimirPedidos } from './Botonimprimir';
+import { ahora, beep, daysAgo, hoy, isToday, norm, plural, segsDe, up } from '@/lib/utils';
+import { PedidoCard } from './ui';
+
+const VENDEDORAS = ['MAGA', 'ML FLEX', 'ML', 'TN', 'TANIA'];
+
+export default function Logistica() {
+  const { lista, codeIdx, crear, actualizar, oper, editar, setEditar, setDetalle } = useStore();
+  const [fecha, setFecha] = useState(hoy());
+  const [vend, setVend] = useState('');
+  const [cli, setCli] = useState('');
+  const [ped, setPed] = useState('');
+  const [bul, setBul] = useState(1);
+  const [env, setEnv] = useState('ANDREANI');
+  const [notas, setNotas] = useState('');
+  const [seg, setSeg] = useState('');
+  const [nuevos, setNuevos] = useState<string[]>([]);
+  const [segMsg, setSegMsg] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [dias, setDias] = useState(0);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const marcar = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const cliRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    try { setVend(localStorage.getItem('vend') || ''); } catch {}
+  }, []);
+
+  // Cargar un pedido para editar
+  useEffect(() => {
+    if (!editar) return;
+    setFecha(editar.fecha); setVend(editar.vendedora); setCli(editar.cliente);
+    setPed((editar.items || []).join('\n')); setBul(editar.bultos); setEnv(editar.envio);
+    setNotas(editar.notas || ''); setNuevos([]); setSeg(''); setSegMsg(''); setMsg('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [editar]);
+
+  const limpiar = (mantener = true) => {
+    setEditar(null);
+    if (!mantener) { setFecha(hoy()); }
+    setCli(''); setPed(''); setBul(1); setEnv('ANDREANI'); setNotas(''); setNuevos([]); setSeg(''); setSegMsg('');
+  };
+
+  const viejos = editar ? segsDe(editar) : [];
+  const totalSegs = viejos.length + nuevos.length;
+
+  const agregarSeg = (raw: string) => {
+    const code = norm(raw);
+    if (!code) { setSegMsg('Eso no parece un número de seguimiento.'); beep(false); return false; }
+    const duenio = codeIdx.get(code);
+    if (duenio && duenio !== editar?.id) {
+      const o = lista.find((x) => x.id === duenio);
+      setSegMsg(`⚠ ${code} ya es de ${o?.cliente || 'otro pedido'}.`); beep(false); return false;
+    }
+    if (nuevos.includes(code) || viejos.includes(code)) { setSegMsg(`${code} ya está cargado.`); return false; }
+    setNuevos((n) => [...n, code]); setSegMsg(''); beep(true);
+    return true;
+  };
+
+  const onSegKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (seg.trim()) agregarSeg(seg);
+    setSeg('');
+  };
+
+  const guardar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    const items = ped.split('\n').map((s) => s.replace(/^[\s•\-*]+/, '').trim()).filter(Boolean).map(up);
+    if (!up(cli) || !items.length) { setMsg('Falta el cliente o el pedido.'); return; }
+    let lista2 = nuevos;
+    if (seg.trim()) {
+      const c = norm(seg);
+      if (!agregarSeg(seg) || !c) return;
+      lista2 = [...nuevos, c];
+      setSeg('');
+    }
+    const now = ahora();
+    const segsNuevos: Record<string, Seg> = {};
+    lista2.forEach((c) => { segsNuevos[c] = { at: now, por: oper }; });
+    const body = {
+      fecha: fecha || hoy(), vendedora: up(vend), cliente: up(cli), items,
+      bultos: Math.max(1, Math.min(99, bul || 1)), envio: env, notas: notas.trim().slice(0, 200),
+    };
+    setBusy(true);
+    const err = editar
+      ? await actualizar(editar.id, { ...body, segs: { ...(editar.segs || {}), ...segsNuevos } })
+      : await crear({ ...body, segs: segsNuevos });
+    setBusy(false);
+    if (err) { setMsg(err); return; }
+    try { localStorage.setItem('vend', body.vendedora); } catch {}
+    setMsg(editar ? 'Cambios guardados.' : `✓ ${body.cliente} pasó a depósito.`);
+    limpiar();
+    cliRef.current?.focus();
+  };
+
+  const desde = dias ? daysAgo(dias - 1) : hoy();
+  const cargados = useMemo(
+    () => lista.filter((o) => o.fecha >= desde || isToday(o.creado_at)).sort((a, b) => b.creado_at.localeCompare(a.creado_at)),
+    [lista, desde],
+  );
+  // Seleccionados que se ven en la lista, en el orden en que se cargaron
+  const elegidos = useMemo(
+    () => cargados.filter((o) => sel.has(o.id)).sort((a, b) => a.creado_at.localeCompare(b.creado_at)),
+    [cargados, sel],
+  );
+  const todos = cargados.length > 0 && elegidos.length === cargados.length;
+  const clientes = useMemo(() => Array.from(new Set(lista.map((o) => o.cliente))).sort().slice(0, 800), [lista]);
+  const vends = useMemo(() => Array.from(new Set([...VENDEDORAS, ...lista.map((o) => o.vendedora)].filter(Boolean))).sort(), [lista]);
+
+  return (
+    <section>
+      <form className="card log" onSubmit={guardar} autoComplete="off">
+        <div className="row">
+          <h2>{editar ? `Editando pedido de ${editar.cliente}` : 'Nuevo pedido para depósito'}</h2>
+          <span className="sp" />
+          {editar && <button type="button" onClick={() => limpiar()}>Cancelar edición</button>}
+        </div>
+        <p className="sub">Lo mismo que la hoja que va al galpón. Al guardar, aparece al instante en Depósito.</p>
+        <div className="grid">
+          <div className="f w1"><label htmlFor="pFecha">Fecha</label><input id="pFecha" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} required /></div>
+          <div className="f"><label htmlFor="pVend">Vendedora / canal</label><input id="pVend" list="lVend" value={vend} onChange={(e) => setVend(e.target.value)} placeholder="MAGA, TN, ML FLEX…" required /></div>
+          <div className="f w3"><label htmlFor="pCli">Nombre y apellido del cliente</label><input id="pCli" ref={cliRef} list="lCli" value={cli} onChange={(e) => setCli(e.target.value)} placeholder="Ej: Jose Briceño" required className="upper" /></div>
+          <div className="f w6"><label htmlFor="pPed">Pedido (un producto por renglón)</label>
+            <textarea id="pPed" value={ped} onChange={(e) => setPed(e.target.value)} required
+              placeholder={'1 KIT REVESTIK PISOS X 30KG, COLOR – CAFÉ IRLANDES – 2166\n1 KIT REVESTIK PISOS X 15KG, COLOR – CAFÉ IRLANDES – 2166'} />
+          </div>
+          <div className="f w1"><label htmlFor="pBul">Bultos</label><input id="pBul" type="number" min={1} max={99} value={bul} onChange={(e) => setBul(parseInt(e.target.value) || 1)} required /></div>
+          <div className="f"><label htmlFor="pEnv">Envío</label>
+            <select id="pEnv" value={env} onChange={(e) => setEnv(e.target.value)}>
+              <option>ANDREANI</option><option>RETIRA EN LOCAL</option><option>OTRO TRANSPORTE</option>
+            </select>
+          </div>
+          <div className="f w6"><label htmlFor="pSeg">Seguimiento Andreani · escaneá la etiqueta (una por bulto)</label>
+            <div className="segrow">
+              <input id="pSeg" className="mono" value={seg} onChange={(e) => setSeg(e.target.value)} onKeyDown={onSegKey} placeholder="Escaneá o escribí el número y Enter" />
+              <div className="codes">
+                {viejos.map((c) => <span key={c} className="code">{c}</span>)}
+                {nuevos.map((c, i) => (
+                  <span key={c} className="code r">{c}
+                    <button type="button" aria-label="Quitar" onClick={() => setNuevos((n) => n.filter((_, j) => j !== i))}>✕</button>
+                  </span>
+                ))}
+              </div>
+            </div>
+            <span className="sub small">
+              {segMsg || (totalSegs ? `${plural(totalSegs, 'etiqueta', 'etiquetas')} de ${plural(bul, 'bulto', 'bultos')}${totalSegs < bul ? ' — si cada bulto tiene su etiqueta, escaneá las que faltan' : ''}` : '')}
+            </span>
+          </div>
+          <div className="f w3"><label htmlFor="pNot">Notas para depósito (opcional)</label><input id="pNot" value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Urgente, frágil…" /></div>
+        </div>
+        <datalist id="lVend">{vends.map((v) => <option key={v} value={v} />)}</datalist>
+        <datalist id="lCli">{clientes.map((v) => <option key={v} value={v} />)}</datalist>
+        <div className="row" style={{ marginTop: 14 }}>
+          <button className="pri" type="submit" disabled={busy}>{editar ? 'Guardar cambios' : 'Guardar y pasar a depósito'}</button>
+          <span className="sub" style={{ margin: 0 }}>{msg}</span>
+        </div>
+      </form>
+
+      <div className="card">
+        <div className="row">
+          <h2>Pedidos cargados</h2><span className="sp" />
+          <div className="chips">
+            {[[0, 'Hoy'], [7, '7 días'], [30, '30 días']].map(([d, l]) => (
+              <button key={d} type="button" className={dias === d ? 'on' : ''} onClick={() => setDias(d as number)}>{l}</button>
+            ))}
+          </div>
+        </div>
+        {cargados.length > 0 && (
+          <div className="row" style={{ marginBottom: 10 }}>
+            <button type="button" onClick={() => setSel(todos ? new Set() : new Set(cargados.map((o) => o.id)))}>
+              {todos ? 'Quitar selección' : 'Seleccionar todos'}
+            </button>
+            <button type="button" className="pri" disabled={!elegidos.length} onClick={() => imprimirPedidos(elegidos)}>
+              Imprimir seleccionados ({elegidos.length})
+            </button>
+          </div>
+        )}
+        {cargados.length ? (
+          <div className="cards">
+            {cargados.map((o) => (
+              <PedidoCard key={o.id} o={o}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                  <input type="checkbox" checked={sel.has(o.id)} onChange={() => marcar(o.id)} /> Seleccionar
+                </label>
+                <button type="button" onClick={() => setDetalle(o.id)}>Ver / editar</button>
+                <BotonImprimir o={o} />
+              </PedidoCard>
+            ))}
+          </div>
+        ) : <div className="empty">Todavía no hay pedidos cargados en este período.</div>}
+      </div>
+    </section>
+  );
+}

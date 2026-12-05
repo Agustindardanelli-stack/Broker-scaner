@@ -1,0 +1,38 @@
+export type Estado = 'pendiente' | 'preparado' | 'despachado';
+
+export type Seg = {
+  at: string;
+  por: string;
+  retiradoAt?: string | null;
+  retiradoPor?: string | null;
+};
+
+export type Test = { ok: boolean; at: string; por: string; nota?: string };
+
+export type Orden = {
+  id: string;
+  fecha: string; // YYYY-MM-DD
+  vendedora: string;
+  cliente: string;
+  items: string[];
+  bultos: number;
+  envio: string;
+  notas: string;
+  estado: Estado;
+  segs: Record<string, Seg>;
+  tests: Record<string, Test>;
+  creado_at: string;
+  creado_por: string | null;
+  preparado_at: string | null;
+  preparado_por: string | null;
+  despachado_at: string | null;
+  despachado_por: string | null;
+};
+
+export type NuevaOrden = Pick<Orden, 'fecha' | 'vendedora' | 'cliente' | 'items' | 'bultos' | 'envio' | 'notas'> & {
+  segs?: Record<string, Seg>;
+};
+
+export type ResKind = 'ok' | 'bad' | 'warn' | 'idle';
+export type ResAction = { label: string; fn: () => void | Promise<void> };
+export type Res = { kind: ResKind; title: string; who?: string; detail?: string; actions?: ResAction[] };

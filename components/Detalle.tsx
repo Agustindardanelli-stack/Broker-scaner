@@ -1,0 +1,53 @@
+'use client';
+import { useStore } from '@/lib/store';
+import { fDate, fT, plural, segsDe } from '@/lib/utils';
+import { Items, Modal, TBadge } from './ui';
+
+export default function Detalle({ irA }: { irA: (v: string) => void }) {
+  const { detalle, setDetalle, ords, actualizar, borrar, confirmar, setEditar } = useStore();
+  const o = detalle ? ords.get(detalle) : undefined;
+  const cerrar = () => setDetalle(null);
+  if (!o) return null;
+
+  const paso = (ok: boolean, l: string, t: string | null, p: string | null) => (
+    <li><i className={`dot ${ok ? 'y' : ''}`} /><b>{l}</b><span>{ok ? fT(t) + (p ? ' · ' + p : '') : 'pendiente'}</span></li>
+  );
+
+  return (
+    <Modal open onClose={cerrar} wide>
+      <h3>{o.cliente}</h3>
+      <div className="sub" style={{ margin: 0 }}>{fDate(o.fecha)} · {o.vendedora} · {o.envio} · {plural(o.bultos, 'bulto', 'bultos')}</div>
+      <TBadge o={o} />
+      <Items o={o} />
+      {o.notas && <p className="sub">Nota: {o.notas}</p>}
+      <ul className="tl">
+        {paso(true, 'Cargado por logística', o.creado_at, o.creado_por)}
+        {paso(o.estado !== 'pendiente', 'Preparado en depósito', o.preparado_at, o.preparado_por)}
+        {paso(o.estado === 'despachado', o.envio === 'ANDREANI' ? 'Enviado a Andreani' : 'Entregado', o.despachado_at, o.despachado_por)}
+      </ul>
+      {segsDe(o).length > 0 && (
+        <div className="codes">
+          {segsDe(o).map((c) => (
+            <span key={c} className={`code ${o.segs[c].retiradoAt ? 'r' : ''}`}>{c}
+              <button type="button" aria-label={'Quitar ' + c} onClick={() => confirmar(`¿Quitar la etiqueta ${c} de este pedido?`, async () => {
+                const segs = { ...o.segs }; delete segs[c];
+                await actualizar(o.id, { segs });
+              })}>✕</button>
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="row" style={{ marginTop: 14 }}>
+        <button type="button" onClick={() => { setEditar(o); cerrar(); irA('logistica'); }}>Editar</button>
+        {o.estado !== 'pendiente' && (
+          <button type="button" onClick={async () => {
+            await actualizar(o.id, { estado: 'pendiente', preparado_at: null, preparado_por: null, despachado_at: null, despachado_por: null });
+          }}>Volver a “por preparar”</button>
+        )}
+        <button type="button" className="dan" onClick={() => confirmar(`¿Borrar el pedido de ${o.cliente}? No se puede recuperar.`, async () => { await borrar(o.id); cerrar(); })}>Borrar pedido</button>
+        <span className="sp" />
+        <button type="button" className="pri" onClick={cerrar}>Cerrar</button>
+      </div>
+    </Modal>
+  );
+}

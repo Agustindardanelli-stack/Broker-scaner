@@ -1,0 +1,92 @@
+import type { Orden } from './types';
+
+export const EST: Record<string, string> = {
+  pendiente: 'Por preparar',
+  preparado: 'Listo para retiro',
+  despachado: 'Enviado',
+};
+
+export const ymd = (d: Date) =>
+  d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+export const hoy = () => ymd(new Date());
+export const daysAgo = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return ymd(d);
+};
+export const fDate = (s?: string | null) => {
+  if (!s) return '';
+  const [y, m, d] = s.slice(0, 10).split('-');
+  return `${d}/${m}/${y.slice(2)}`;
+};
+export const fT = (t?: string | null) => {
+  if (!t) return '';
+  const d = new Date(t);
+  const hm = d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+  return ymd(d) === hoy() ? 'hoy ' + hm : d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) + ' ' + hm;
+};
+export const isToday = (t?: string | null) => !!t && ymd(new Date(t)) === hoy();
+export const ahora = () => new Date().toISOString();
+
+export const up = (s?: string | null) => String(s || '').trim().replace(/\s+/g, ' ').toUpperCase();
+export const key = (s?: string | null) =>
+  up(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]/g, '');
+export const plural = (n: number, a: string, b: string) => `${n} ${n === 1 ? a : b}`;
+export const segsDe = (o: Orden) => Object.keys(o.segs || {});
+
+/** Deja solo el número de seguimiento de lo que manda el lector (número suelto, QR con URL, etc.) */
+export function norm(raw: string): string | null {
+  let s = String(raw || '').trim();
+  if (/^https?:\/\//i.test(s)) {
+    try {
+      const u = new URL(s);
+      const v = Array.from(u.searchParams.values()).find((x) => /\d{6,}/.test(x));
+      s = v || u.pathname.split('/').filter(Boolean).pop() || s;
+    } catch {}
+  }
+  const m = s.match(/(?:36|40)\d{13}/) || s.match(/\d{15}/);
+  if (m) return m[0];
+  s = s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return s.length >= 6 && s.length <= 60 ? s : null;
+}
+
+/** Qué renglones piden testeo de color. El testeo NO se usa: siempre false. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export const needTest = (_i: string) => false;
+
+export function tstate(o: Orden) {
+  const t = o.tests || {};
+  let need = 0, ok = 0, bad = 0;
+  (o.items || []).forEach((i, k) => {
+    if (!needTest(i)) return;
+    need++;
+    const r = t[String(k)];
+    if (r && r.ok === true) ok++;
+    else if (r && r.ok === false) bad++;
+  });
+  return { need, ok, bad, done: ok === need };
+}
+
+let actx: AudioContext | null = null;
+export function beep(ok: boolean) {
+  try {
+    const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    actx = actx || new AC();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.connect(g); g.connect(actx.destination);
+    o.frequency.value = ok ? 1250 : 220;
+    o.type = ok ? 'sine' : 'square';
+    g.gain.value = 0.12;
+    o.start();
+    o.stop(actx.currentTime + (ok ? 0.12 : 0.45));
+  } catch {}
+}
+
+export async function copiar(txt: string) {
+  try {
+    await navigator.clipboard.writeText(txt);
+    return true;
+  } catch {
+    return false;
+  }
+}
