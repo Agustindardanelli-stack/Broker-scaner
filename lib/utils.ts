@@ -44,7 +44,8 @@ export function norm(raw: string): string | null {
       s = v || u.pathname.split('/').filter(Boolean).pop() || s;
     } catch {}
   }
-  const m = s.match(/(?:36|40)\d{13}/) || s.match(/\d{15}/);
+  // Andreani: 18 dígitos (ej 400400009207058001, el final es el bulto) o 15 dígitos (ej 360003283656300)
+  const m = s.match(/(?:36|40)\d{16}/) || s.match(/(?:36|40)\d{13}/) || s.match(/\d{15}/);
   if (m) return m[0];
   s = s.toUpperCase().replace(/[^A-Z0-9]/g, '');
   return s.length >= 6 && s.length <= 60 ? s : null;
