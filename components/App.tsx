@@ -35,23 +35,24 @@ export default function App() {
   if (!session) return <Login />;
   return (
     <StoreProvider email={session.user.email || ''}>
-      <Principal />
+      <Principal soloDeposito={session.user.app_metadata?.rol === 'deposito'} />
     </StoreProvider>
   );
 }
 
-function Principal() {
+function Principal({ soloDeposito }: { soloDeposito: boolean }) {
   const { lista, status, oper, setOper, confirmacion, cerrarConfirmacion } = useStore();
-  const [vista, setVista] = useState<Vista>('logistica');
+  const [vista, setVista] = useState<Vista>(soloDeposito ? 'deposito' : 'logistica');
 
   const leerHash = useCallback(() => {
+    if (soloDeposito) { setVista('deposito'); return; }
     const h = window.location.hash.slice(1) as Vista;
     let guardada: string | null = null;
     try { guardada = localStorage.getItem('vista'); } catch {}
     const v = VISTAS.includes(h) ? h : VISTAS.includes(guardada as Vista) ? (guardada as Vista) : 'logistica';
     setVista(v);
     try { localStorage.setItem('vista', v); } catch {}
-  }, []);
+  }, [soloDeposito]);
   useEffect(() => {
     leerHash();
     window.addEventListener('hashchange', leerHash);
@@ -64,11 +65,12 @@ function Principal() {
     deposito: lista.filter((o) => o.estado === 'pendiente' || o.estado === 'preparado').length,
     panel: lista.filter((o) => o.estado === 'despachado' && isToday(o.despachado_at)).length,
   };
-  const est = [
+  const todas: [Vista, string, string][] = [
     ['logistica', '1 · Logística', 'pedidos cargados hoy'],
     ['deposito', '2 · Depósito', 'por preparar'],
     ['panel', 'Tablero', 'enviados hoy'],
-  ] as const;
+  ];
+  const est = todas.filter(([v]) => !soloDeposito || v === 'deposito');
 
   return (
     <>
@@ -96,12 +98,12 @@ function Principal() {
       </header>
 
       <main className="wrap">
-        {vista === 'logistica' && <Logistica />}
+        {vista === 'logistica' && !soloDeposito && <Logistica />}
         {vista === 'deposito' && <Deposito />}
-        {vista === 'panel' && <Tablero />}
+        {vista === 'panel' && !soloDeposito && <Tablero />}
       </main>
 
-      <Detalle irA={irA} />
+      <Detalle irA={irA} soloVer={soloDeposito} />
 
       <Modal open={!!confirmacion} onClose={cerrarConfirmacion}>
         <p style={{ marginTop: 0, fontWeight: 700 }}>{confirmacion?.texto}</p>

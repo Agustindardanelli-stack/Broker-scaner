@@ -3,7 +3,7 @@ import { useStore } from '@/lib/store';
 import { fDate, fT, plural, segsDe } from '@/lib/utils';
 import { Items, Modal, TBadge } from './ui';
 
-export default function Detalle({ irA }: { irA: (v: string) => void }) {
+export default function Detalle({ irA, soloVer = false }: { irA: (v: string) => void; soloVer?: boolean }) {
   const { detalle, setDetalle, ords, actualizar, borrar, confirmar, setEditar } = useStore();
   const o = detalle ? ords.get(detalle) : undefined;
   const cerrar = () => setDetalle(null);
@@ -29,22 +29,22 @@ export default function Detalle({ irA }: { irA: (v: string) => void }) {
         <div className="codes">
           {segsDe(o).map((c) => (
             <span key={c} className={`code ${o.segs[c].retiradoAt ? 'r' : ''}`}>{c}
-              <button type="button" aria-label={'Quitar ' + c} onClick={() => confirmar(`¿Quitar la etiqueta ${c} de este pedido?`, async () => {
+              {!soloVer && <button type="button" aria-label={'Quitar ' + c} onClick={() => confirmar(`¿Quitar la etiqueta ${c} de este pedido?`, async () => {
                 const segs = { ...o.segs }; delete segs[c];
                 await actualizar(o.id, { segs });
-              })}>✕</button>
+              })}>✕</button>}
             </span>
           ))}
         </div>
       )}
       <div className="row" style={{ marginTop: 14 }}>
-        <button type="button" onClick={() => { setEditar(o); cerrar(); irA('logistica'); }}>Editar</button>
-        {o.estado !== 'pendiente' && (
+        {!soloVer && <button type="button" onClick={() => { setEditar(o); cerrar(); irA('logistica'); }}>Editar</button>}
+        {!soloVer && o.estado !== 'pendiente' && (
           <button type="button" onClick={async () => {
             await actualizar(o.id, { estado: 'pendiente', preparado_at: null, preparado_por: null, despachado_at: null, despachado_por: null });
           }}>Volver a “por preparar”</button>
         )}
-        <button type="button" className="dan" onClick={() => confirmar(`¿Borrar el pedido de ${o.cliente}? No se puede recuperar.`, async () => { await borrar(o.id); cerrar(); })}>Borrar pedido</button>
+        {!soloVer && <button type="button" className="dan" onClick={() => confirmar(`¿Borrar el pedido de ${o.cliente}? No se puede recuperar.`, async () => { await borrar(o.id); cerrar(); })}>Borrar pedido</button>}
         <span className="sp" />
         <button type="button" className="pri" onClick={cerrar}>Cerrar</button>
       </div>
