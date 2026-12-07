@@ -22,6 +22,7 @@ export default function Detalle({ irA, soloVer = false }: { irA: (v: string) => 
       {o.notas && <p className="sub">Nota: {o.notas}</p>}
       <ul className="tl">
         {paso(true, 'Cargado por logística', o.creado_at, o.creado_por)}
+        {paso(!!o.impreso_at, 'Impreso', o.impreso_at ?? null, o.impreso_por ?? null)}
         {paso(o.estado !== 'pendiente', 'Preparado en depósito', o.preparado_at, o.preparado_por)}
         {paso(o.estado === 'despachado', o.envio === 'ANDREANI' ? 'Enviado a Andreani' : 'Entregado', o.despachado_at, o.despachado_por)}
       </ul>
@@ -39,6 +40,9 @@ export default function Detalle({ irA, soloVer = false }: { irA: (v: string) => 
       )}
       <div className="row" style={{ marginTop: 14 }}>
         {!soloVer && <button type="button" onClick={() => { setEditar(o); cerrar(); irA('logistica'); }}>Editar</button>}
+        {!soloVer && o.impreso_at && (
+          <button type="button" onClick={() => actualizar(o.id, { impreso_at: null, impreso_por: null })}>Marcar como no impreso</button>
+        )}
         {!soloVer && o.estado !== 'pendiente' && (
           <button type="button" onClick={async () => {
             await actualizar(o.id, { estado: 'pendiente', preparado_at: null, preparado_por: null, despachado_at: null, despachado_por: null });

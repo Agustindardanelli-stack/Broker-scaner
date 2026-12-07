@@ -27,6 +27,8 @@ export type Orden = {
   preparado_por: string | null;
   despachado_at: string | null;
   despachado_por: string | null;
+  impreso_at?: string | null;
+  impreso_por?: string | null;
 };
 
 export type NuevaOrden = Pick<Orden, 'fecha' | 'vendedora' | 'cliente' | 'items' | 'bultos' | 'envio' | 'notas'> & {

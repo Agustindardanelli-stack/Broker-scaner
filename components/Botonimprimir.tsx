@@ -17,11 +17,12 @@ function papelito(o: Orden) {
   </section>`;
 }
 
-/** Abre una ventana con los papelitos (uno debajo del otro, sin cortarse entre hojas) y la manda a imprimir */
-export function imprimirPedidos(ords: Orden[]) {
-  if (!ords.length) return;
+/** Abre una ventana con los papelitos (uno debajo del otro, sin cortarse entre hojas) y la manda a imprimir.
+ *  Devuelve true si la ventana se abrió (para marcarlos como impresos). */
+export function imprimirPedidos(ords: Orden[]): boolean {
+  if (!ords.length) return false;
   const w = window.open('', '_blank', 'width=820,height=640');
-  if (!w) { alert('El navegador bloqueó la ventana. Permití las ventanas emergentes para este sitio.'); return; }
+  if (!w) { alert('El navegador bloqueó la ventana. Permití las ventanas emergentes para este sitio.'); return false; }
   const titulo = ords.length === 1 ? `Pedido ${esc(ords[0].cliente)}` : `${ords.length} pedidos`;
   w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${titulo}</title>
     <style>
@@ -39,8 +40,9 @@ export function imprimirPedidos(ords: Orden[]) {
   w.document.close();
   w.focus();
   setTimeout(() => { w.print(); w.close(); }, 300);
+  return true;
 }
 
-export default function BotonImprimir({ o, texto = 'Imprimir' }: { o: Orden; texto?: string }) {
-  return <button type="button" onClick={() => imprimirPedidos([o])}>{texto}</button>;
+export default function BotonImprimir({ o, texto = 'Imprimir', onImpreso }: { o: Orden; texto?: string; onImpreso?: (ords: Orden[]) => void }) {
+  return <button type="button" onClick={() => { if (imprimirPedidos([o])) onImpreso?.([o]); }}>{texto}</button>;
 }

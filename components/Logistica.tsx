@@ -1,9 +1,9 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useStore } from '@/lib/store';
-import type { Seg } from '@/lib/types';
+import type { Orden, Seg } from '@/lib/types';
 import BotonImprimir, { imprimirPedidos } from './Botonimprimir';
-import { ahora, beep, daysAgo, hoy, isToday, norm, plural, segsDe, up } from '@/lib/utils';
+import { ahora, beep, daysAgo, fT, hoy, isToday, norm, plural, segsDe, up } from '@/lib/utils';
 import { PedidoCard } from './ui';
 
 const VENDEDORAS = ['MAGA', 'ML FLEX', 'ML', 'TN', 'TANIA'];
@@ -24,6 +24,7 @@ export default function Logistica() {
   const [busy, setBusy] = useState(false);
   const [dias, setDias] = useState(0);
   const [sel, setSel] = useState<Set<string>>(new Set());
+  const [imprMsg, setImprMsg] = useState('');
   const marcar = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const cliRef = useRef<HTMLInputElement>(null);
 
@@ -111,6 +112,16 @@ export default function Logistica() {
     [cargados, sel],
   );
   const todos = cargados.length > 0 && elegidos.length === cargados.length;
+  const sinImprimir = cargados.filter((o) => !o.impreso_at);
+
+  // Al imprimir, quedan marcados como impresos (con hora y quién)
+  const marcarImpresos = async (ords: Orden[]) => {
+    const now = ahora();
+    const errs = await Promise.all(ords.map((o) => actualizar(o.id, { impreso_at: now, impreso_por: oper })));
+    const e = errs.find(Boolean);
+    setImprMsg(e ? 'No se pudo marcar como impreso: ' + e : '');
+    setSel(new Set());
+  };
   const clientes = useMemo(() => Array.from(new Set(lista.map((o) => o.cliente))).sort().slice(0, 800), [lista]);
   const vends = useMemo(() => Array.from(new Set([...VENDEDORAS, ...lista.map((o) => o.vendedora)].filter(Boolean))).sort(), [lista]);
 
@@ -177,20 +188,27 @@ export default function Logistica() {
             <button type="button" onClick={() => setSel(todos ? new Set() : new Set(cargados.map((o) => o.id)))}>
               {todos ? 'Quitar selección' : 'Seleccionar todos'}
             </button>
-            <button type="button" className="pri" disabled={!elegidos.length} onClick={() => imprimirPedidos(elegidos)}>
+            <button type="button" disabled={!sinImprimir.length} onClick={() => setSel(new Set(sinImprimir.map((o) => o.id)))}>
+              Seleccionar sin imprimir ({sinImprimir.length})
+            </button>
+            <button type="button" className="pri" disabled={!elegidos.length} onClick={() => { const e = elegidos; if (imprimirPedidos(e)) marcarImpresos(e); }}>
               Imprimir seleccionados ({elegidos.length})
             </button>
           </div>
         )}
+        {imprMsg && <p className="sub" style={{ color: 'var(--bad)' }}>{imprMsg}</p>}
         {cargados.length ? (
           <div className="cards">
             {cargados.map((o) => (
               <PedidoCard key={o.id} o={o}>
+                {o.impreso_at
+                  ? <span className="tb ok" title={'Impreso por ' + (o.impreso_por || '—')}>🖨 Impreso {fT(o.impreso_at)}{o.impreso_por ? ' · ' + o.impreso_por : ''}</span>
+                  : <span className="tb pend">Sin imprimir</span>}
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
                   <input type="checkbox" checked={sel.has(o.id)} onChange={() => marcar(o.id)} /> Seleccionar
                 </label>
                 <button type="button" onClick={() => setDetalle(o.id)}>Ver / editar</button>
-                <BotonImprimir o={o} />
+                <BotonImprimir o={o} onImpreso={marcarImpresos} />
               </PedidoCard>
             ))}
           </div>

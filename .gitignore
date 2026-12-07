@@ -1,3 +1,6 @@
 node_modules
 .next
 .env.local
+
+# Script de Google con clave (no subir)
+google/
