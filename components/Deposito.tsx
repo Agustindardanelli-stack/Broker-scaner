@@ -2,11 +2,25 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useStore } from '@/lib/store';
 import type { Orden } from '@/lib/types';
-import { EST, ahora, fT, key, norm, plural, segsDe } from '@/lib/utils';
+import { EST, ahora, copiar, daysAgo, fDate, fT, hoy, key, norm, plural, segsDe, ymd } from '@/lib/utils';
 import { Modal, PedidoCard, Resultado, useResultado } from './ui';
 
 /** Pedidos que todavía no salieron (incluye los viejos que quedaron en "Listo para retiro") */
 const porSalir = (o: Orden) => o.estado === 'pendiente' || o.estado === 'preparado';
+
+/** Etiquetas escaneadas / total de etiquetas del pedido */
+const lectura = (o: Orden) => {
+  const s = Object.values(o.segs || {});
+  return { leidas: s.filter((x) => x.retiradoAt).length, total: s.length };
+};
+/** Enviado por Andreani pero con bultos sin escanear */
+const incompleto = (o: Orden) => {
+  const { leidas, total } = lectura(o);
+  return o.estado === 'despachado' && total > 0 && leidas < total;
+};
+const sumaBultos = (l: Orden[]) => l.reduce((s, o) => s + (o.bultos || 0), 0);
+
+const box: React.CSSProperties = { flex: '1 1 160px', padding: '10px 14px', borderRadius: 10, border: '1px solid var(--line, #ccc)' };
 
 export default function Deposito() {
   const { lista, ords, codeIdx, actualizar, oper, setDetalle } = useStore();
@@ -16,6 +30,10 @@ export default function Deposito() {
   const [busy, setBusy] = useState(false);
   const [pick, setPick] = useState<string | null>(null);
   const [pq, setPq] = useState('');
+  const [tab, setTab] = useState<'pend' | 'env'>('pend');
+  const [per, setPer] = useState(0); // 0 = hoy, -1 = ayer, 7 = últimos 7 días
+  const [eq, setEq] = useState('');
+  const [cmsg, setCmsg] = useState('');
   const inRef = useRef<HTMLInputElement>(null);
 
   const foco = () => setTimeout(() => { if (!pick) inRef.current?.focus(); }, 0);
@@ -105,6 +123,40 @@ export default function Deposito() {
       .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.creado_at.localeCompare(b.creado_at));
   }, [lista, q]);
 
+  // ---- Lo que sale: enviados ----
+  const diaEnvio = (o: Orden) => (o.despachado_at ? ymd(new Date(o.despachado_at)) : '');
+  const enPeriodo = (o: Orden) => {
+    const d = diaEnvio(o);
+    if (!d) return false;
+    if (per === -1) return d === daysAgo(1);
+    if (per === 7) return d >= daysAgo(6);
+    return d === hoy();
+  };
+  const todosPend = useMemo(() => lista.filter(porSalir), [lista]);
+  const enviadosHoy = useMemo(() => lista.filter((o) => o.estado === 'despachado' && diaEnvio(o) === hoy()), [lista]); // eslint-disable-line react-hooks/exhaustive-deps
+  const incompletos = useMemo(() => lista.filter((o) => incompleto(o) && diaEnvio(o) >= daysAgo(6)), [lista]); // eslint-disable-line react-hooks/exhaustive-deps
+  const enviados = useMemo(() => {
+    const k = key(eq);
+    return lista
+      .filter((o) => o.estado === 'despachado' && enPeriodo(o) &&
+        (!k || key([o.cliente, ...segsDe(o)].join(' ')).includes(k)))
+      .sort((a, b) => (Number(incompleto(b)) - Number(incompleto(a))) || (b.despachado_at || '').localeCompare(a.despachado_at || ''));
+  }, [lista, per, eq]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const nombrePer = per === -1 ? 'ayer' : per === 7 ? 'últimos 7 días' : 'hoy';
+  const copiarLista = async () => {
+    const rows = [...enviados].sort((a, b) => (a.despachado_at || '').localeCompare(b.despachado_at || ''));
+    const txt = [
+      `ENVIADOS ${nombrePer.toUpperCase()} – ${fDate(hoy())} – ${plural(rows.length, 'pedido', 'pedidos')}, ${plural(sumaBultos(rows), 'bulto', 'bultos')}`,
+      'HORA\tCLIENTE\tBULTOS\tETIQUETAS ESCANEADAS\tSEGUIMIENTO\tENVÍO\tESCANEÓ',
+      ...rows.map((o) => {
+        const { leidas, total } = lectura(o);
+        return [fT(o.despachado_at), o.cliente, o.bultos, total ? `${leidas} de ${total}` : '-', segsDe(o).join(' / '), o.envio, o.despachado_por || ''].join('\t');
+      }),
+    ].join('\n');
+    setCmsg((await copiar(txt)) ? '✓ Lista copiada. Pegala en Excel o WhatsApp.' : 'No se pudo copiar.');
+  };
+
   const opciones = useMemo(() => {
     const k = key(pq);
     return lista
@@ -114,14 +166,78 @@ export default function Deposito() {
   }, [lista, pq]);
 
   return (
-    <section onClick={(e) => { if (!(e.target as HTMLElement).closest('input,button,a,select,textarea')) foco(); }}>
+    <section onClick={(e) => { if (!(e.target as HTMLElement).closest('input,button,a,select,textarea,tr')) foco(); }}>
       <form className="scan dep" onSubmit={escanear} autoComplete="off">
         <label htmlFor="sd"><b>Escaneá la etiqueta Andreani</b> <span className="sub">· encuentra el pedido y lo marca enviado a Andreani</span></label>
         <input id="sd" ref={inRef} className="mono" value={val} onChange={(e) => setVal(e.target.value)} placeholder="Esperando escaneo…" autoFocus />
         <Resultado res={res} n={n} onAction={foco} />
       </form>
 
-      <div className="card">
+      {/* Resumen: lo que entra y lo que sale */}
+      <div className="row" style={{ gap: 10, flexWrap: 'wrap', margin: '14px 0' }}>
+        <button type="button" style={{ ...box, textAlign: 'left' }} onClick={() => setTab('pend')}>
+          <div className="sub" style={{ margin: 0 }}>POR PREPARAR</div>
+          <b style={{ fontSize: 22 }}>{plural(todosPend.length, 'pedido', 'pedidos')}</b>
+          <div>{plural(sumaBultos(todosPend), 'bulto', 'bultos')}</div>
+        </button>
+        <button type="button" style={{ ...box, textAlign: 'left' }} onClick={() => { setTab('env'); setPer(0); }}>
+          <div className="sub" style={{ margin: 0 }}>ENVIADOS HOY</div>
+          <b style={{ fontSize: 22 }}>{plural(enviadosHoy.length, 'pedido', 'pedidos')}</b>
+          <div>{plural(sumaBultos(enviadosHoy), 'bulto', 'bultos')}</div>
+        </button>
+        <button type="button" style={{ ...box, textAlign: 'left', ...(incompletos.length ? { borderColor: 'var(--dep, orange)', background: 'color-mix(in srgb, var(--dep, orange) 15%, transparent)' } : {}) }}
+          onClick={() => { setTab('env'); setPer(7); }}>
+          <div className="sub" style={{ margin: 0 }}>INCOMPLETOS (7 días)</div>
+          <b style={{ fontSize: 22 }}>{plural(incompletos.length, 'pedido', 'pedidos')}</b>
+          <div>{incompletos.length ? `faltan escanear ${plural(incompletos.reduce((s, o) => { const l = lectura(o); return s + l.total - l.leidas; }, 0), 'etiqueta', 'etiquetas')}` : 'todo completo'}</div>
+        </button>
+      </div>
+
+      <div className="chips" style={{ marginBottom: 10 }}>
+        <button type="button" className={tab === 'pend' ? 'on' : ''} onClick={() => setTab('pend')}>Pendientes ({todosPend.length})</button>
+        <button type="button" className={tab === 'env' ? 'on' : ''} onClick={() => setTab('env')}>Enviados</button>
+      </div>
+
+      {tab === 'env' && (
+        <div className="card">
+          <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <h2>Enviados {nombrePer}</h2><span className="sp" />
+            <div className="chips">
+              {[[0, 'Hoy'], [-1, 'Ayer'], [7, '7 días']].map(([d, l]) => (
+                <button key={d} type="button" className={per === d ? 'on' : ''} onClick={() => setPer(d as number)}>{l}</button>
+              ))}
+            </div>
+            <input className="search" type="search" value={eq} onChange={(e) => setEq(e.target.value)} placeholder="Buscar cliente o seguimiento…" />
+            <button type="button" onClick={copiarLista} disabled={!enviados.length}>Copiar lista</button>
+          </div>
+          <p className="sub">{cmsg || `${plural(enviados.length, 'pedido', 'pedidos')} · ${plural(sumaBultos(enviados), 'bulto', 'bultos')}. Los incompletos aparecen primero, en naranja.`}</p>
+          {enviados.length ? (
+            <table className="stack">
+              <thead><tr><th>Hora</th><th>Cliente</th><th>Bultos</th><th>Etiquetas</th><th>Seguimiento</th><th>Escaneó</th></tr></thead>
+              <tbody>
+                {enviados.map((o) => {
+                  const { leidas, total } = lectura(o);
+                  const inc = incompleto(o);
+                  return (
+                    <tr key={o.id} onClick={() => setDetalle(o.id)} style={inc ? { background: 'color-mix(in srgb, var(--dep, orange) 18%, transparent)' } : undefined}>
+                      <td data-l="Hora" className="h">{fT(o.despachado_at)}</td>
+                      <td data-l="Cliente"><b>{o.cliente}</b>{o.envio !== 'ANDREANI' ? <span className="sub"> · {o.envio}</span> : null}</td>
+                      <td data-l="Bultos" className="n">{o.bultos}</td>
+                      <td data-l="Etiquetas">{total ? (inc ? <span className="tb pend">{leidas} de {total} · faltan {total - leidas}</span> : `${leidas} de ${total} ✓`) : '-'}</td>
+                      <td data-l="Seguimiento" className="mono small">
+                        {segsDe(o).map((c) => <div key={c} style={o.segs[c].retiradoAt ? undefined : { fontWeight: 700 }}>{c}{o.segs[c].retiradoAt ? '' : ' ← falta'}</div>)}
+                      </td>
+                      <td data-l="Escaneó">{o.despachado_por || ''}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          ) : <div className="empty">No hay pedidos enviados {nombrePer}.</div>}
+        </div>
+      )}
+
+      {tab === 'pend' && <div className="card">
         <div className="row">
           <h2>Por preparar</h2><span className="sp" />
           <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar cliente…" />
@@ -138,7 +254,7 @@ export default function Deposito() {
             ))}
           </div>
         ) : <div className="empty">No hay pedidos por preparar.</div>}
-      </div>
+      </div>}
 
       <Modal open={!!pick} onClose={() => { setPick(null); show({ kind: 'warn', title: 'Cancelado', detail: 'La etiqueta no se asignó.' }); }}>
         <h3>¿De qué pedido es esta etiqueta?</h3>
