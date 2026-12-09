@@ -13,6 +13,7 @@ function papelito(o: Orden) {
     <p class="ped"><b><u>PEDIDO:</u></b></p>
     <ul>${(o.items || []).map((i) => `<li>${esc(i)}</li>`).join('')}</ul>
     <p class="env"><b>-${esc(o.envio)}- ${esc(plural(o.bultos, 'BULTO', 'BULTOS'))}</b></p>
+    ${o.notas?.trim() ? `<p class="nota"><b>NOTA: ${esc(o.notas.trim())}</b></p>` : ''}
     ${segs.length ? `<p class="seg">SEGUIMIENTO: ${segs.map(esc).join('  ·  ')}</p>` : ''}
   </section>`;
 }
@@ -35,6 +36,7 @@ export function imprimirPedidos(ords: Orden[]): boolean {
       .papel ul { margin: 0 0 3mm; padding-left: 8mm; }
       .papel li { margin: 1mm 0; }
       .papel .env { margin-top: 3mm; font-size: 15pt; }
+      .papel .nota { margin-top: 2mm; font-size: 14pt; }
       .papel .seg { font-family: Consolas, monospace; font-size: 11pt; }
     </style></head><body>${ords.map(papelito).join('')}</body></html>`);
   w.document.close();
