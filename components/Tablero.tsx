@@ -13,9 +13,12 @@ export default function Tablero() {
 
   const rows = useMemo(() => {
     const k = key(q);
-    const desde = dias ? daysAgo(dias - 1) : '';
+    // dias: 0 = todo, -1 = solo ayer, 1 / 7 / 30 = últimos días
+    const ayer = daysAgo(1);
+    const desde = dias > 0 ? daysAgo(dias - 1) : '';
+    const enPeriodo = (f: string) => (dias === -1 ? f === ayer : !desde || f >= desde);
     return lista
-      .filter((o) => (!fe || o.estado === fe) && (!desde || o.fecha >= desde) &&
+      .filter((o) => (!fe || o.estado === fe) && enPeriodo(o.fecha) &&
         (!k || key([o.cliente, o.vendedora, ...(o.items || []), ...segsDe(o)].join(' ')).includes(k)))
       .sort((a, b) => b.creado_at.localeCompare(a.creado_at));
   }, [lista, q, fe, dias]);
@@ -43,7 +46,7 @@ export default function Tablero() {
           <option value="despachado">Enviado / entregado</option>
         </select>
         <select value={dias} onChange={(e) => setDias(+e.target.value)} aria-label="Período">
-          <option value={1}>Hoy</option><option value={7}>7 días</option><option value={30}>30 días</option><option value={0}>Todo</option>
+          <option value={1}>Hoy</option><option value={-1}>Ayer</option><option value={7}>7 días</option><option value={30}>30 días</option><option value={0}>Todo</option>
         </select>
         <button type="button" onClick={copiarExcel}>Copiar para Excel</button>
       </div>

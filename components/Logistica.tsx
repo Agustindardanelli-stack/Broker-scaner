@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEven
 import { useStore } from '@/lib/store';
 import type { Orden, Seg } from '@/lib/types';
 import BotonImprimir, { imprimirPedidos } from './Botonimprimir';
-import { ahora, beep, daysAgo, fT, hoy, isToday, norm, plural, segsDe, up } from '@/lib/utils';
+import { ahora, beep, daysAgo, fT, hoy, isToday, ymd, norm, plural, segsDe, up } from '@/lib/utils';
 import { PedidoCard } from './ui';
 
 const VENDEDORAS = ['MAGA', 'ML FLEX', 'ML', 'TN', 'TANIA'];
@@ -101,10 +101,16 @@ export default function Logistica() {
     cliRef.current?.focus();
   };
 
-  const desde = dias ? daysAgo(dias - 1) : hoy();
+  // dias: 0 = hoy, -1 = solo ayer, 7 / 30 = últimos días
+  const ayer = daysAgo(1);
+  const desde = dias > 0 ? daysAgo(dias - 1) : hoy();
   const cargados = useMemo(
-    () => lista.filter((o) => o.fecha >= desde || isToday(o.creado_at)).sort((a, b) => b.creado_at.localeCompare(a.creado_at)),
-    [lista, desde],
+    () => lista
+      .filter((o) => dias === -1
+        ? o.fecha === ayer || ymd(new Date(o.creado_at)) === ayer
+        : o.fecha >= desde || isToday(o.creado_at))
+      .sort((a, b) => b.creado_at.localeCompare(a.creado_at)),
+    [lista, desde, dias, ayer],
   );
   // Seleccionados que se ven en la lista, en el orden en que se cargaron
   const elegidos = useMemo(
@@ -178,7 +184,7 @@ export default function Logistica() {
         <div className="row">
           <h2>Pedidos cargados</h2><span className="sp" />
           <div className="chips">
-            {[[0, 'Hoy'], [7, '7 días'], [30, '30 días']].map(([d, l]) => (
+            {[[0, 'Hoy'], [-1, 'Ayer'], [7, '7 días'], [30, '30 días']].map(([d, l]) => (
               <button key={d} type="button" className={dias === d ? 'on' : ''} onClick={() => setDias(d as number)}>{l}</button>
             ))}
           </div>
