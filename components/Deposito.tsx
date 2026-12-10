@@ -35,6 +35,9 @@ export default function Deposito() {
   const [eq, setEq] = useState('');
   const [cmsg, setCmsg] = useState('');
   const inRef = useRef<HTMLInputElement>(null);
+  // Para que "hoy" / "ayer" se actualicen solos al cambiar el día
+  const [dia, setDia] = useState(hoy());
+  useEffect(() => { const t = setInterval(() => setDia(hoy()), 60_000); return () => clearInterval(t); }, []);
 
   const foco = () => setTimeout(() => { if (!pick) inRef.current?.focus(); }, 0);
   useEffect(() => { foco(); }, [pick]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -133,15 +136,15 @@ export default function Deposito() {
     return d === hoy();
   };
   const todosPend = useMemo(() => lista.filter(porSalir), [lista]);
-  const enviadosHoy = useMemo(() => lista.filter((o) => o.estado === 'despachado' && diaEnvio(o) === hoy()), [lista]); // eslint-disable-line react-hooks/exhaustive-deps
-  const incompletos = useMemo(() => lista.filter((o) => incompleto(o) && diaEnvio(o) >= daysAgo(6)), [lista]); // eslint-disable-line react-hooks/exhaustive-deps
+  const enviadosHoy = useMemo(() => lista.filter((o) => o.estado === 'despachado' && diaEnvio(o) === dia), [lista, dia]); // eslint-disable-line react-hooks/exhaustive-deps
+  const incompletos = useMemo(() => lista.filter((o) => incompleto(o) && diaEnvio(o) >= daysAgo(6)), [lista, dia]); // eslint-disable-line react-hooks/exhaustive-deps
   const enviados = useMemo(() => {
     const k = key(eq);
     return lista
       .filter((o) => o.estado === 'despachado' && enPeriodo(o) &&
         (!k || key([o.cliente, ...segsDe(o)].join(' ')).includes(k)))
       .sort((a, b) => (Number(incompleto(b)) - Number(incompleto(a))) || (b.despachado_at || '').localeCompare(a.despachado_at || ''));
-  }, [lista, per, eq]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lista, per, eq, dia]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nombrePer = per === -1 ? 'ayer' : per === 7 ? 'últimos 7 días' : 'hoy';
   const copiarLista = async () => {

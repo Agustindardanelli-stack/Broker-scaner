@@ -43,6 +43,7 @@ drop policy if exists "usuarios leen"     on public.ordenes;
 drop policy if exists "usuarios escriben" on public.ordenes;
 create policy "usuarios leen"     on public.ordenes for select to authenticated using (true);
 create policy "usuarios escriben" on public.ordenes for all    to authenticated using (true) with check (true);
+-- Después de esto, corré también supabase/seguridad-deposito.sql (limita al usuario de depósito).
 
 -- Tiempo real: las otras áreas ven los cambios al instante
 alter table public.ordenes replica identity full;

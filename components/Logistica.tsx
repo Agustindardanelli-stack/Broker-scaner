@@ -32,6 +32,21 @@ export default function Logistica() {
     try { setVend(localStorage.getItem('vend') || ''); } catch {}
   }, []);
 
+  // El día de hoy se actualiza solo (si la página queda abierta de un día para otro)
+  const [dia, setDia] = useState(hoy());
+  const [fechaManual, setFechaManual] = useState(false);
+  useEffect(() => {
+    const revisar = () => setDia(hoy());
+    const t = setInterval(revisar, 60_000);
+    document.addEventListener('visibilitychange', revisar);
+    window.addEventListener('focus', revisar);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', revisar); window.removeEventListener('focus', revisar); };
+  }, []);
+  // Si cambia el día y nadie eligió otra fecha a mano, la fecha pasa a hoy
+  useEffect(() => {
+    if (!editar && !fechaManual) setFecha(dia);
+  }, [dia, editar, fechaManual]);
+
   // Cargar un pedido para editar
   useEffect(() => {
     if (!editar) return;
@@ -41,9 +56,9 @@ export default function Logistica() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [editar]);
 
-  const limpiar = (mantener = true) => {
+  const limpiar = () => {
     setEditar(null);
-    if (!mantener) { setFecha(hoy()); }
+    setFecha(hoy()); setFechaManual(false); setDia(hoy());
     setCli(''); setPed(''); setBul(1); setEnv('ANDREANI'); setNotas(''); setNuevos([]); setSeg(''); setSegMsg('');
   };
 
@@ -141,7 +156,7 @@ export default function Logistica() {
         </div>
         <p className="sub">Lo mismo que la hoja que va al galpón. Al guardar, aparece al instante en Depósito.</p>
         <div className="grid">
-          <div className="f w1"><label htmlFor="pFecha">Fecha</label><input id="pFecha" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} required /></div>
+          <div className="f w1"><label htmlFor="pFecha">Fecha</label><input id="pFecha" type="date" value={fecha} onChange={(e) => { setFecha(e.target.value); setFechaManual(e.target.value !== hoy()); }} required /></div>
           <div className="f"><label htmlFor="pVend">Vendedora / canal</label><input id="pVend" list="lVend" value={vend} onChange={(e) => setVend(e.target.value)} placeholder="MAGA, TN, ML FLEX…" required /></div>
           <div className="f w3"><label htmlFor="pCli">Nombre y apellido del cliente</label><input id="pCli" ref={cliRef} list="lCli" value={cli} onChange={(e) => setCli(e.target.value)} placeholder="Ej: Jose Briceño" required className="upper" /></div>
           <div className="f w6"><label htmlFor="pPed">Pedido (un producto por renglón)</label>
