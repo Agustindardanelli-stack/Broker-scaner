@@ -25,11 +25,13 @@ async function descargarCopia(): Promise<string> {
     .join(' / ');
   const filas = [
     ['FECHA', 'VENDEDORA', 'CLIENTE', 'PEDIDO', 'BULTOS', 'ENVÍO', 'NOTAS', 'SEGUIMIENTOS', 'ESTADO',
-      'CARGADO', 'CARGÓ', 'IMPRESO', 'IMPRIMIÓ', 'PREPARADO', 'PREPARÓ', 'ENVIADO', 'ENVIÓ', 'ID', 'DATOS SEGUIMIENTO (técnico)'],
+      'CARGADO', 'CARGÓ', 'IMPRESO', 'IMPRIMIÓ', 'PREPARADO', 'PREPARÓ', 'ENVIADO', 'ENVIÓ', 'PAGADO', 'SEGUIMIENTO PASADO', 'ID', 'DATOS SEGUIMIENTO (técnico)'],
     ...todos.map((o) => [
       fDate(o.fecha), o.vendedora, o.cliente, (o.items || []).join(' | '), o.bultos, o.envio, o.notas, segsTxt(o), EST[o.estado] || o.estado,
       fT(o.creado_at), o.creado_por, fT(o.impreso_at), o.impreso_por, fT(o.preparado_at), o.preparado_por,
-      fT(o.despachado_at), o.despachado_por, o.id, JSON.stringify(o.segs || {}),
+      fT(o.despachado_at), o.despachado_por,
+      o.pagado_at ? `${fT(o.pagado_at)} ${o.pagado_por || ''}`.trim() : '',
+      o.seg_pasado_at ? `${fT(o.seg_pasado_at)} ${o.seg_pasado_por || ''}`.trim() : '', o.id, JSON.stringify(o.segs || {}),
     ]),
   ];
   // BOM + punto y coma: Excel en castellano lo abre bien, con acentos

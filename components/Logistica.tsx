@@ -25,6 +25,7 @@ export default function Logistica() {
   const [dias, setDias] = useState(0);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [imprMsg, setImprMsg] = useState('');
+  const [falta, setFalta] = useState<'' | 'seg' | 'pago'>('');
   const marcar = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const cliRef = useRef<HTMLInputElement>(null);
 
@@ -134,6 +135,27 @@ export default function Logistica() {
   );
   const todos = cargados.length > 0 && elegidos.length === cargados.length;
   const sinImprimir = cargados.filter((o) => !o.impreso_at);
+  // Control: seguimiento pasado al cliente / pagado
+  const faltaPasar = cargados.filter((o) => segsDe(o).length > 0 && !o.seg_pasado_at);
+  const faltaCobrar = cargados.filter((o) => !o.pagado_at);
+  const visibles = falta === 'seg' ? faltaPasar : falta === 'pago' ? faltaCobrar : cargados;
+
+  const tildar = async (o: Orden, campo: 'seg_pasado' | 'pagado', si: boolean) => {
+    const e = await actualizar(o.id, si
+      ? { [`${campo}_at`]: ahora(), [`${campo}_por`]: oper }
+      : { [`${campo}_at`]: null, [`${campo}_por`]: null });
+    setImprMsg(e ? 'No se pudo guardar la marca: ' + e : '');
+  };
+  const casilla = (o: Orden, campo: 'seg_pasado' | 'pagado', texto: string) => {
+    const at = o[`${campo}_at`]; const por = o[`${campo}_por`];
+    return (
+      <label className={`tb ${at ? 'ok' : 'pend'}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
+        title={at ? `${texto}: ${fT(at)}${por ? ' · ' + por : ''}` : 'Tocá para marcar'}>
+        <input type="checkbox" checked={!!at} onChange={(e) => tildar(o, campo, e.target.checked)} />
+        {texto}{at ? ` ${fT(at)}${por ? ' · ' + por : ''}` : ''}
+      </label>
+    );
+  };
 
   // Al imprimir, quedan marcados como impresos (con hora y quién)
   const marcarImpresos = async (ords: Orden[]) => {
@@ -217,14 +239,25 @@ export default function Logistica() {
             </button>
           </div>
         )}
+        {cargados.length > 0 && (
+          <div className="chips" style={{ marginBottom: 10 }}>
+            <button type="button" className={falta === '' ? 'on' : ''} onClick={() => setFalta('')}>Todos ({cargados.length})</button>
+            <button type="button" className={falta === 'seg' ? 'on' : ''} onClick={() => setFalta('seg')}>📨 Falta pasar seguimiento ({faltaPasar.length})</button>
+            <button type="button" className={falta === 'pago' ? 'on' : ''} onClick={() => setFalta('pago')}>💲 Falta que paguen ({faltaCobrar.length})</button>
+          </div>
+        )}
         {imprMsg && <p className="sub" style={{ color: 'var(--bad)' }}>{imprMsg}</p>}
-        {cargados.length ? (
+        {visibles.length ? (
           <div className="cards">
-            {cargados.map((o) => (
+            {visibles.map((o) => (
               <PedidoCard key={o.id} o={o}>
                 {o.impreso_at
                   ? <span className="tb ok" title={'Impreso por ' + (o.impreso_por || '—')}>🖨 Impreso {fT(o.impreso_at)}{o.impreso_por ? ' · ' + o.impreso_por : ''}</span>
                   : <span className="tb pend">Sin imprimir</span>}
+                {casilla(o, 'pagado', '💲 Pagado')}
+                {segsDe(o).length
+                  ? casilla(o, 'seg_pasado', '📨 Seguimiento pasado')
+                  : <span className="tb" title="Todavía no tiene número de seguimiento">📨 Sin seguimiento aún</span>}
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
                   <input type="checkbox" checked={sel.has(o.id)} onChange={() => marcar(o.id)} /> Seleccionar
                 </label>
@@ -233,7 +266,7 @@ export default function Logistica() {
               </PedidoCard>
             ))}
           </div>
-        ) : <div className="empty">Todavía no hay pedidos cargados en este período.</div>}
+        ) : <div className="empty">{cargados.length ? '¡Nada pendiente! Están todos al día.' : 'Todavía no hay pedidos cargados en este período.'}</div>}
       </div>
     </section>
   );

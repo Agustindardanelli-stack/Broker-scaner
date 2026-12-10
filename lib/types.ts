@@ -29,6 +29,10 @@ export type Orden = {
   despachado_por: string | null;
   impreso_at?: string | null;
   impreso_por?: string | null;
+  seg_pasado_at?: string | null; // se le pasó el seguimiento al cliente
+  seg_pasado_por?: string | null;
+  pagado_at?: string | null; // el cliente pagó
+  pagado_por?: string | null;
 };
 
 export type NuevaOrden = Pick<Orden, 'fecha' | 'vendedora' | 'cliente' | 'items' | 'bultos' | 'envio' | 'notas'> & {

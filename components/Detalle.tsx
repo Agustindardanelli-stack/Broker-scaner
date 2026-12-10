@@ -22,9 +22,11 @@ export default function Detalle({ irA, soloVer = false }: { irA: (v: string) => 
       {o.notas && <p className="sub">Nota: {o.notas}</p>}
       <ul className="tl">
         {paso(true, 'Cargado por logística', o.creado_at, o.creado_por)}
+        {paso(!!o.pagado_at, 'Pagado', o.pagado_at ?? null, o.pagado_por ?? null)}
         {paso(!!o.impreso_at, 'Impreso', o.impreso_at ?? null, o.impreso_por ?? null)}
         {paso(o.estado !== 'pendiente', 'Preparado en depósito', o.preparado_at, o.preparado_por)}
         {paso(o.estado === 'despachado', esAndreani(o.envio) ? 'Enviado a Andreani' : 'Entregado', o.despachado_at, o.despachado_por)}
+        {segsDe(o).length > 0 && paso(!!o.seg_pasado_at, 'Seguimiento pasado al cliente', o.seg_pasado_at ?? null, o.seg_pasado_por ?? null)}
       </ul>
       {segsDe(o).length > 0 && (
         <div className="codes">

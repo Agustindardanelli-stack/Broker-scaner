@@ -25,12 +25,20 @@ create table if not exists public.ordenes (
   despachado_at   timestamptz,
   despachado_por  text,
   impreso_at      timestamptz,
-  impreso_por     text
+  impreso_por     text,
+  seg_pasado_at   timestamptz,
+  seg_pasado_por  text,
+  pagado_at       timestamptz,
+  pagado_por      text
 );
 
--- Si la tabla ya existía antes de agregar "impreso":
-alter table public.ordenes add column if not exists impreso_at  timestamptz;
-alter table public.ordenes add column if not exists impreso_por text;
+-- Si la tabla ya existía antes de agregar estas columnas:
+alter table public.ordenes add column if not exists impreso_at     timestamptz;
+alter table public.ordenes add column if not exists impreso_por    text;
+alter table public.ordenes add column if not exists seg_pasado_at  timestamptz;
+alter table public.ordenes add column if not exists seg_pasado_por text;
+alter table public.ordenes add column if not exists pagado_at      timestamptz;
+alter table public.ordenes add column if not exists pagado_por     text;
 
 create index if not exists ordenes_fecha_idx  on public.ordenes (fecha desc);
 create index if not exists ordenes_estado_idx on public.ordenes (estado);
