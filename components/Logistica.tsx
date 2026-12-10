@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEven
 import { useStore } from '@/lib/store';
 import type { Orden, Seg } from '@/lib/types';
 import BotonImprimir, { imprimirPedidos } from './Botonimprimir';
-import { ahora, beep, daysAgo, fT, hoy, isToday, ymd, norm, plural, segsDe, up } from '@/lib/utils';
+import { BIGGER, ahora, beep, daysAgo, fT, hoy, isToday, ymd, norm, plural, segsDe, up } from '@/lib/utils';
 import { PedidoCard } from './ui';
 
 const VENDEDORAS = ['MAGA', 'ML FLEX', 'ML', 'TN', 'TANIA'];
@@ -166,10 +166,10 @@ export default function Logistica() {
           <div className="f w1"><label htmlFor="pBul">Bultos</label><input id="pBul" type="number" min={1} max={99} value={bul} onChange={(e) => setBul(parseInt(e.target.value) || 1)} required /></div>
           <div className="f"><label htmlFor="pEnv">Envío</label>
             <select id="pEnv" value={env} onChange={(e) => setEnv(e.target.value)}>
-              <option>ANDREANI</option><option>RETIRA EN LOCAL</option><option>OTRO TRANSPORTE</option>
+              <option value="ANDREANI">ANDREANI PAQUETERÍA</option><option value={BIGGER}>ANDREANI BIGGER</option><option>RETIRA EN LOCAL</option><option>OTRO TRANSPORTE</option>
             </select>
           </div>
-          <div className="f w6"><label htmlFor="pSeg">Seguimiento Andreani · escaneá la etiqueta (una por bulto)</label>
+          <div className="f w6"><label htmlFor="pSeg">Seguimiento Andreani · escaneá la etiqueta ({env === BIGGER ? 'Bigger: una sola' : 'una por bulto'})</label>
             <div className="segrow">
               <input id="pSeg" className="mono" value={seg} onChange={(e) => setSeg(e.target.value)} onKeyDown={onSegKey} placeholder="Escaneá o escribí el número y Enter" />
               <div className="codes">
@@ -182,7 +182,7 @@ export default function Logistica() {
               </div>
             </div>
             <span className="sub small">
-              {segMsg || (totalSegs ? `${plural(totalSegs, 'etiqueta', 'etiquetas')} de ${plural(bul, 'bulto', 'bultos')}${totalSegs < bul ? ' — si cada bulto tiene su etiqueta, escaneá las que faltan' : ''}` : '')}
+              {segMsg || (totalSegs ? `${plural(totalSegs, 'etiqueta', 'etiquetas')} de ${plural(bul, 'bulto', 'bultos')}${totalSegs < bul && env !== BIGGER ? ' — si cada bulto tiene su etiqueta, escaneá las que faltan' : ''}` : '')}
             </span>
           </div>
           <div className="f w3"><label htmlFor="pNot">Notas para depósito (opcional)</label><input id="pNot" value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Urgente, frágil…" /></div>

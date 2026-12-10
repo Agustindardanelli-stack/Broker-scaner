@@ -1,6 +1,6 @@
 'use client';
 import { useStore } from '@/lib/store';
-import { fDate, fT, plural, segsDe } from '@/lib/utils';
+import { esAndreani, fDate, fT, plural, segsDe } from '@/lib/utils';
 import { Items, Modal, TBadge } from './ui';
 
 export default function Detalle({ irA, soloVer = false }: { irA: (v: string) => void; soloVer?: boolean }) {
@@ -24,7 +24,7 @@ export default function Detalle({ irA, soloVer = false }: { irA: (v: string) => 
         {paso(true, 'Cargado por logística', o.creado_at, o.creado_por)}
         {paso(!!o.impreso_at, 'Impreso', o.impreso_at ?? null, o.impreso_por ?? null)}
         {paso(o.estado !== 'pendiente', 'Preparado en depósito', o.preparado_at, o.preparado_por)}
-        {paso(o.estado === 'despachado', o.envio === 'ANDREANI' ? 'Enviado a Andreani' : 'Entregado', o.despachado_at, o.despachado_por)}
+        {paso(o.estado === 'despachado', esAndreani(o.envio) ? 'Enviado a Andreani' : 'Entregado', o.despachado_at, o.despachado_por)}
       </ul>
       {segsDe(o).length > 0 && (
         <div className="codes">

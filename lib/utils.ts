@@ -6,6 +6,11 @@ export const EST: Record<string, string> = {
   despachado: 'Enviado',
 };
 
+/** Tipos de envío Andreani: "ANDREANI" = paquetería (una etiqueta por bulto); BIGGER = una sola etiqueta */
+export const BIGGER = 'ANDREANI BIGGER';
+export const esAndreani = (envio?: string | null) => String(envio || '').startsWith('ANDREANI');
+export const esBigger = (o: { envio?: string | null }) => o.envio === BIGGER;
+
 export const ymd = (d: Date) =>
   d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 export const hoy = () => ymd(new Date());

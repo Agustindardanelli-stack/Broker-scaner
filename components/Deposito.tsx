@@ -2,16 +2,18 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useStore } from '@/lib/store';
 import type { Orden } from '@/lib/types';
-import { EST, ahora, copiar, daysAgo, fDate, fT, hoy, key, norm, plural, segsDe, ymd } from '@/lib/utils';
+import { EST, ahora, copiar, daysAgo, esAndreani, esBigger, fDate, fT, hoy, key, norm, plural, segsDe, ymd } from '@/lib/utils';
 import { Modal, PedidoCard, Resultado, useResultado } from './ui';
 
 /** Pedidos que todavía no salieron (incluye los viejos que quedaron en "Listo para retiro") */
 const porSalir = (o: Orden) => o.estado === 'pendiente' || o.estado === 'preparado';
 
-/** Etiquetas escaneadas / total de etiquetas del pedido */
-const lectura = (o: Orden) => {
+/** Etiquetas escaneadas / total de etiquetas del pedido (Bigger: con una sola alcanza) */
+const lectura = (o: Pick<Orden, 'segs' | 'envio'>) => {
   const s = Object.values(o.segs || {});
-  return { leidas: s.filter((x) => x.retiradoAt).length, total: s.length };
+  const leidas = s.filter((x) => x.retiradoAt).length;
+  if (esBigger(o)) return { leidas: leidas ? 1 : 0, total: s.length ? 1 : 0 };
+  return { leidas, total: s.length };
 };
 /** Enviado por Andreani pero con bultos sin escanear */
 const incompleto = (o: Orden) => {
@@ -64,12 +66,13 @@ export default function Deposito() {
   });
 
   const avisoEnviado = (o: Orden, segs: Orden['segs'], code: string) => {
-    const total = Object.keys(segs).length;
-    const leidas = Object.values(segs).filter((s) => s.retiradoAt).length;
+    const { leidas, total } = lectura({ segs, envio: o.envio });
     show({
       kind: 'ok', title: 'ENVIADO A ANDREANI', who: o.cliente,
-      detail: `${code} · etiqueta ${leidas} de ${total}${leidas < total ? ' — faltan escanear etiquetas de este pedido' : ''}`
-        + (total < o.bultos ? `\nOjo: el pedido dice ${o.bultos} bultos y tiene ${total} etiqueta(s).` : ''),
+      detail: esBigger(o)
+        ? `${code} · Bigger, ${plural(o.bultos, 'bulto', 'bultos')} con una sola etiqueta ✓`
+        : `${code} · etiqueta ${leidas} de ${total}${leidas < total ? ' — faltan escanear etiquetas de este pedido' : ''}`
+          + (total < o.bultos ? `\nOjo: el pedido dice ${o.bultos} bultos y tiene ${total} etiqueta(s).` : ''),
       actions: [deshacer(o, code)],
     });
   };
@@ -163,7 +166,7 @@ export default function Deposito() {
   const opciones = useMemo(() => {
     const k = key(pq);
     return lista
-      .filter((o) => porSalir(o) && o.envio === 'ANDREANI' && (!k || key(o.cliente).includes(k)))
+      .filter((o) => porSalir(o) && esAndreani(o.envio) && (!k || key(o.cliente).includes(k)))
       .sort((a, b) => a.creado_at.localeCompare(b.creado_at))
       .slice(0, 40);
   }, [lista, pq]);
@@ -228,7 +231,10 @@ export default function Deposito() {
                       <td data-l="Bultos" className="n">{o.bultos}</td>
                       <td data-l="Etiquetas">{total ? (inc ? <span className="tb pend">{leidas} de {total} · faltan {total - leidas}</span> : `${leidas} de ${total} ✓`) : '-'}</td>
                       <td data-l="Seguimiento" className="mono small">
-                        {segsDe(o).map((c) => <div key={c} style={o.segs[c].retiradoAt ? undefined : { fontWeight: 700 }}>{c}{o.segs[c].retiradoAt ? '' : ' ← falta'}</div>)}
+                        {segsDe(o).map((c) => {
+                          const falta = inc && !o.segs[c].retiradoAt;
+                          return <div key={c} style={falta ? { fontWeight: 700 } : undefined}>{c}{falta ? ' ← falta' : ''}</div>;
+                        })}
                       </td>
                       <td data-l="Escaneó">{o.despachado_por || ''}</td>
                     </tr>
@@ -250,8 +256,8 @@ export default function Deposito() {
           <div className="cards">
             {pendientes.map((o) => (
               <PedidoCard key={o.id} o={o}>
-                {o.envio === 'ANDREANI'
-                  ? <span className="sub" style={{ margin: 0 }}>Escaneá su etiqueta para marcarlo enviado{segsDe(o).length ? '' : ' · sin seguimiento cargado'}</span>
+                {esAndreani(o.envio)
+                  ? <span className="sub" style={{ margin: 0 }}>{esBigger(o) ? 'BIGGER · escaneá UNA sola etiqueta' : 'Escaneá su etiqueta'} para marcarlo enviado{segsDe(o).length ? '' : ' · sin seguimiento cargado'}</span>
                   : <button className="pri" type="button" onClick={() => marcarEnviado(o)}>Marcar enviado / entregado</button>}
               </PedidoCard>
             ))}
