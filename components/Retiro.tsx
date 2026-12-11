@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useStore } from '@/lib/store';
 import type { Orden } from '@/lib/types';
-import { ahora, copiar, fDate, fT, hoy, isToday, norm, plural, segsDe } from '@/lib/utils';
+import { ahora, copiar, esBigger, fDate, fT, hoy, isToday, norm, plural, segsDe } from '@/lib/utils';
 import { PedidoCard, Resultado, useResultado } from './ui';
 
 export default function Retiro() {
@@ -16,7 +16,8 @@ export default function Retiro() {
 
   const cargar = async (o: Orden, code: string) => {
     const now = ahora();
-    const resto = segsDe(o).filter((c) => c !== code && !o.segs[c].retiradoAt).length;
+    // Bigger: con una sola etiqueta el pedido sale completo, sean los bultos que sean
+    const resto = esBigger(o) ? 0 : segsDe(o).filter((c) => c !== code && !o.segs[c].retiradoAt).length;
     const patch: Partial<Orden> = { segs: { ...o.segs, [code]: { ...o.segs[code], retiradoAt: now, retiradoPor: oper } } };
     if (!resto) Object.assign(patch, { estado: 'despachado', despachado_at: now, despachado_por: oper });
     setBusy(true);
@@ -26,8 +27,8 @@ export default function Retiro() {
     const total = segsDe(o).length;
     show({
       kind: 'ok', title: resto ? 'BULTO CARGADO' : 'RETIRADO', who: o.cliente,
-      detail: code + (resto ? ` · faltan ${plural(resto, 'etiqueta', 'etiquetas')} de este pedido` : ` · pedido completo (${plural(o.bultos, 'bulto', 'bultos')})`)
-        + (total < o.bultos ? `\nOjo: el pedido dice ${o.bultos} bultos y tiene ${total} etiqueta(s).` : ''),
+      detail: code + (resto ? ` · faltan ${plural(resto, 'etiqueta', 'etiquetas')} de este pedido` : ` · pedido completo (${plural(o.bultos, 'bulto', 'bultos')}${esBigger(o) ? ', Bigger con una sola etiqueta' : ''})`)
+        + (!esBigger(o) && total < o.bultos ?`\nOjo: el pedido dice ${o.bultos} bultos y tiene ${total} etiqueta(s).` : ''),
     });
   };
 

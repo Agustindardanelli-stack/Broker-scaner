@@ -33,9 +33,10 @@ export type Orden = {
   seg_pasado_por?: string | null;
   pagado_at?: string | null; // el cliente pagó
   pagado_por?: string | null;
+  monto_envio?: number | null; // lo que se cobra de envío
 };
 
-export type NuevaOrden = Pick<Orden, 'fecha' | 'vendedora' | 'cliente' | 'items' | 'bultos' | 'envio' | 'notas'> & {
+export type NuevaOrden = Pick<Orden, 'fecha' | 'vendedora' | 'cliente' | 'items' | 'bultos' | 'envio' | 'notas' | 'monto_envio'> & {
   segs?: Record<string, Seg>;
 };
 

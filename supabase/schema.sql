@@ -29,7 +29,8 @@ create table if not exists public.ordenes (
   seg_pasado_at   timestamptz,
   seg_pasado_por  text,
   pagado_at       timestamptz,
-  pagado_por      text
+  pagado_por      text,
+  monto_envio     numeric(12,2)   -- lo que se cobra de envío
 );
 
 -- Si la tabla ya existía antes de agregar estas columnas:
@@ -39,6 +40,7 @@ alter table public.ordenes add column if not exists seg_pasado_at  timestamptz;
 alter table public.ordenes add column if not exists seg_pasado_por text;
 alter table public.ordenes add column if not exists pagado_at      timestamptz;
 alter table public.ordenes add column if not exists pagado_por     text;
+alter table public.ordenes add column if not exists monto_envio    numeric(12,2);
 
 create index if not exists ordenes_fecha_idx  on public.ordenes (fecha desc);
 create index if not exists ordenes_estado_idx on public.ordenes (estado);
