@@ -8,10 +8,11 @@ import Login from './Login';
 import Logistica from './Logistica';
 import Deposito from './Deposito';
 import Tablero from './Tablero';
+import Andreani from './Andreani';
 import Detalle from './Detalle';
 import { Modal } from './ui';
 
-const VISTAS = ['logistica', 'deposito', 'panel'] as const;
+const VISTAS = ['logistica', 'deposito', 'andreani', 'panel'] as const;
 type Vista = (typeof VISTAS)[number];
 
 export default function App() {
@@ -63,11 +64,13 @@ function Principal({ soloDeposito }: { soloDeposito: boolean }) {
   const c = {
     logistica: lista.filter((o) => isToday(o.creado_at)).length,
     deposito: lista.filter((o) => o.estado === 'pendiente' || o.estado === 'preparado').length,
+    andreani: '',
     panel: lista.filter((o) => o.estado === 'despachado' && isToday(o.despachado_at)).length,
   };
   const todas: [Vista, string, string][] = [
     ['logistica', '1 · Logística', 'pedidos cargados hoy'],
     ['deposito', '2 · Depósito', 'por preparar'],
+    ['andreani', 'Excel Andreani', 'paquetería'],
     ['panel', 'Tablero', 'enviados hoy'],
   ];
   const est = todas.filter(([v]) => !soloDeposito || v === 'deposito');
@@ -100,6 +103,7 @@ function Principal({ soloDeposito }: { soloDeposito: boolean }) {
       <main className="wrap">
         {vista === 'logistica' && !soloDeposito && <Logistica />}
         {vista === 'deposito' && <Deposito />}
+        {vista === 'andreani' && !soloDeposito && <Andreani />}
         {vista === 'panel' && !soloDeposito && <Tablero />}
       </main>
 
