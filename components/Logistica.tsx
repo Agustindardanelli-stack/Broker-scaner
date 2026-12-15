@@ -5,6 +5,7 @@ import type { Orden, Seg } from '@/lib/types';
 import BotonImprimir, { imprimirPedidos } from './Botonimprimir';
 import { BIGGER, ahora, beep, copiar, daysAgo, fDate, fT, hoy, isToday, ymd, norm, plural, segsDe, up } from '@/lib/utils';
 import { PedidoCard } from './ui';
+import MercadoLibre from './MercadoLibre';
 
 const VENDEDORAS = ['MAGA', 'ML FLEX', 'ML', 'TN', 'TANIA'];
 
@@ -213,6 +214,7 @@ export default function Logistica() {
 
   return (
     <section>
+      <MercadoLibre />
       <form className="card log" onSubmit={guardar} autoComplete="off">
         <div className="row">
           <h2>{editar ? `Editando pedido de ${editar.cliente}` : 'Nuevo pedido para depósito'}</h2>
@@ -232,6 +234,7 @@ export default function Logistica() {
           <div className="f"><label htmlFor="pEnv">Envío</label>
             <select id="pEnv" value={env} onChange={(e) => setEnv(e.target.value)}>
               <option value="ANDREANI">ANDREANI PAQUETERÍA</option><option value={BIGGER}>ANDREANI BIGGER</option><option>RETIRA EN LOCAL</option><option>OTRO TRANSPORTE</option>
+              <option>MERCADO ENVÍOS</option><option>MERCADO ENVÍOS FLEX</option>
             </select>
           </div>
           <div className="f w1"><label htmlFor="pMonto">Monto envío ($)</label><input id="pMonto" inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} placeholder="Ej: 12.500" /></div>

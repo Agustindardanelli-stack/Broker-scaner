@@ -64,6 +64,14 @@ export function TBadge({ o }: { o: Orden }) {
   return <span className="tb pend">Testeo de color {s.ok}/{s.need}</span>;
 }
 
+/** Plazo de despacho de Mercado Libre: en rojo si vence en menos de 6 horas o ya venció */
+export function LimiteMl({ o }: { o: Orden }) {
+  if (!o.ml_limite_despacho || (o.estado !== 'pendiente' && o.estado !== 'preparado')) return null;
+  const falta = new Date(o.ml_limite_despacho).getTime() - Date.now();
+  const txt = falta < 0 ? `ML: plazo vencido ${fT(o.ml_limite_despacho)}` : `ML: despachar antes de ${fT(o.ml_limite_despacho)}`;
+  return <span className={`tb ${falta < 6 * 3_600_000 ? 'bad' : 'pend'}`} title="Plazo de despacho de Mercado Libre">{txt}</span>;
+}
+
 export function Items({ o, onTest }: { o: Orden; onTest?: (k: number, ok: boolean) => void }) {
   const t = o.tests || {};
   return (
@@ -102,7 +110,7 @@ export function PedidoCard({ o, onTest, children, flash }: { o: Orden; onTest?: 
         <span className="bul">{plural(o.bultos, 'bulto', 'bultos')}</span>
       </div>
       <div className="meta">
-        {fDate(o.fecha)} · {o.vendedora} · {o.envio} · <span className={`pill ${o.estado}`}>{EST[o.estado]}</span> <TBadge o={o} />
+        {fDate(o.fecha)} · {o.vendedora} · {o.envio} · <span className={`pill ${o.estado}`}>{EST[o.estado]}</span> <TBadge o={o} /> <LimiteMl o={o} />
       </div>
       <Items o={o} onTest={onTest} />
       {o.notas && <div className="nt">{o.notas}</div>}

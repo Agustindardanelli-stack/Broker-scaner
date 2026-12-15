@@ -4,6 +4,7 @@ export const EST: Record<string, string> = {
   pendiente: 'Por preparar',
   preparado: 'Listo para retiro',
   despachado: 'Enviado',
+  cancelado: 'Cancelado',
 };
 
 /** Tipos de envío Andreani: "ANDREANI" = paquetería (una etiqueta por bulto); BIGGER = una sola etiqueta */

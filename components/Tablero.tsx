@@ -92,6 +92,7 @@ export default function Tablero() {
           <option value="pendiente">Por preparar</option>
           <option value="preparado">Listo para retiro</option>
           <option value="despachado">Enviado / entregado</option>
+          <option value="cancelado">Cancelado</option>
         </select>
         <select value={dias} onChange={(e) => setDias(+e.target.value)} aria-label="Período">
           <option value={1}>Hoy</option><option value={-1}>Ayer</option><option value={7}>7 días</option><option value={30}>30 días</option><option value={0}>Todo</option>

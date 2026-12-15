@@ -1,4 +1,4 @@
-export type Estado = 'pendiente' | 'preparado' | 'despachado';
+export type Estado = 'pendiente' | 'preparado' | 'despachado' | 'cancelado';
 
 export type Seg = {
   at: string;
@@ -34,6 +34,9 @@ export type Orden = {
   pagado_at?: string | null; // el cliente pagó
   pagado_por?: string | null;
   monto_envio?: number | null; // lo que se cobra de envío
+  ml_clave?: string | null; // 'ML-<pack o pedido>' si vino de Mercado Libre
+  ml_limite_despacho?: string | null; // hasta cuándo hay que despacharlo según ML
+  cancelado_at?: string | null;
 };
 
 export type NuevaOrden = Pick<Orden, 'fecha' | 'vendedora' | 'cliente' | 'items' | 'bultos' | 'envio' | 'notas' | 'monto_envio'> & {

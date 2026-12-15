@@ -1,0 +1,5 @@
+{
+  "crons": [
+    { "path": "/api/mercadolibre/sincronizar", "schedule": "0 10 * * *" }
+  ]
+}
