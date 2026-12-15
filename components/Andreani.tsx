@@ -24,9 +24,6 @@ export default function Andreani() {
   const [msg, setMsg] = useState('');
   const [filas, setFilas] = useState<FilaEnvio[]>([]);
   const { oper } = useStore();
-  const [desde, setDesde] = useState(daysAgo(7));
-  const [trayendo, setTrayendo] = useState(false);
-  const [tnDesconectado, setTnDesconectado] = useState(false);
   const [exportados, setExportados] = useState<Exportado[]>([]);
   const [verExportados, setVerExportados] = useState(false);
 
@@ -34,11 +31,6 @@ export default function Andreani() {
   useEffect(() => {
     supabase.from('andreani_exportados').select('clave,dni,exportado_at').gte('exportado_at', daysAgo(120))
       .then(({ data, error }) => { if (error) setErr('No se pudo leer qué pedidos ya se exportaron: ' + error.message); else setExportados(data || []); });
-    const tn = new URLSearchParams(window.location.search).get('tn');
-    if (tn) {
-      setMsg(tn === 'ok' ? '✓ Tiendanube conectada.' : 'Tiendanube: ' + tn);
-      history.replaceState(null, '', window.location.pathname + window.location.hash);
-    }
   }, []);
   const yaExportado = useMemo(() => new Map(exportados.map((e) => [e.clave, e])), [exportados]);
   const envioPorDni = useMemo(() => {
@@ -46,25 +38,6 @@ export default function Andreani() {
     for (const e of exportados) if (e.dni && (!m.has(e.dni) || m.get(e.dni)!.exportado_at < e.exportado_at)) m.set(e.dni, e);
     return m;
   }, [exportados]);
-
-  const traerTN = async () => {
-    setTrayendo(true); setMsg(''); setTnDesconectado(false);
-    try {
-      const { data } = await supabase.auth.getSession();
-      const r = await fetch('/api/tiendanube/pedidos?desde=' + desde, { headers: { Authorization: 'Bearer ' + (data.session?.access_token || '') } });
-      const j = await r.json().catch(() => ({}));
-      if (r.status === 409) { setTnDesconectado(true); return; }
-      if (!r.ok) { setMsg('Tiendanube: ' + (j.error || r.status)); return; }
-      const nuevas = (j.filas as FilaEnvio[]);
-      setFilas((l) => {
-        const ids = new Set(l.map((f) => f.id));
-        return [...l.filter((f) => f.origen !== 'PRUEBA'), ...nuevas.filter((f) => !ids.has(f.id)).map(completar)];
-      });
-      const ya = nuevas.filter((f) => yaExportado.has(f.pedido)).length;
-      setMsg(`✓ Tiendanube: ${plural(new Set(nuevas.map((f) => f.pedido)).size, 'pedido', 'pedidos')}${ya ? ` (${ya} ya exportados, ocultos)` : ''}.`);
-    } catch (e) { setMsg('Tiendanube: ' + (e instanceof Error ? e.message : String(e))); }
-    finally { setTrayendo(false); }
-  };
 
   useEffect(() => {
     cargarPlantilla()
@@ -134,8 +107,6 @@ export default function Andreani() {
       <div className="card">
         <div className="row">
           <h2>Excel Andreani · paquetería</h2><span className="sp" />
-          <label className="sub" style={{ margin: 0 }}>Desde <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} /></label>
-          <button type="button" onClick={traerTN} disabled={!cfg || trayendo}>{trayendo ? 'Trayendo…' : 'Traer de Tiendanube'}</button>
           <button type="button" onClick={() => { setFilas(filasDePrueba().map(completar)); setMsg(''); }} disabled={!cfg}>Datos de prueba</button>
           <button type="button" className="pri" onClick={descargar} disabled={!listas.length}>
             Descargar Excel Paquetería ({plural(filasExcel(listas), 'fila', 'filas')})
@@ -155,7 +126,6 @@ export default function Andreani() {
           </p>
         )}
         {msg && <p className="sub">{msg}</p>}
-        {tnDesconectado && <p className="sub">Tiendanube todavía no está conectada. <a href="/api/tiendanube/conectar">Conectar Tiendanube</a></p>}
         {ocultos > 0 && <p className="sub"><label><input type="checkbox" checked={verExportados} onChange={(e) => setVerExportados(e.target.checked)} /> Mostrar {plural(ocultos, 'pedido ya exportado', 'pedidos ya exportados')}</label></p>}
       </div>
 
