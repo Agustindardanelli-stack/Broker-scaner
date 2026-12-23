@@ -89,8 +89,33 @@ export function beep(ok: boolean) {
   } catch {}
 }
 
-/** Entró un pedido nuevo: sirena que sube y baja, unos 3 segundos (fuerte: se tiene que oír en el galpón) */
+/** Dice un texto en voz alta, con una voz en español si la compu tiene. false si no se puede. */
+export function hablar(texto: string): boolean {
+  try {
+    const s = window.speechSynthesis;
+    if (!s || typeof SpeechSynthesisUtterance === 'undefined') return false;
+    const voces = s.getVoices();
+    const voz = voces.find((v) => v.lang === 'es-AR') || voces.find((v) => v.lang.startsWith('es-')) || voces.find((v) => v.lang.startsWith('es'));
+    if (voces.length && !voz) return false; // sin voz en español leería en inglés
+    s.cancel();
+    const u = new SpeechSynthesisUtterance(texto);
+    u.lang = voz?.lang || 'es-AR';
+    if (voz) u.voice = voz;
+    u.volume = 1; u.rate = 0.95; u.pitch = 1;
+    s.speak(u);
+    return true;
+  } catch { return false; }
+}
+// Las voces cargan de a poco: pedirlas temprano para que estén cuando llegue el primer aviso
+if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.getVoices();
+
+/** Entró un pedido nuevo: una voz dice "¡Nuevo pedido!" dos veces; si la compu no tiene voz en español, suena la sirena */
 export function sonarNuevo() {
+  if (!hablar('¡Nuevo pedido! ¡Nuevo pedido!')) sirena();
+}
+
+/** Sirena que sube y baja, unos 3 segundos (respaldo cuando no hay voz) */
+function sirena() {
   try {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     actx = actx || new AC();
