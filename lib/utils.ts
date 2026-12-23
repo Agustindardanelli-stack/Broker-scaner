@@ -109,10 +109,17 @@ export function hablar(texto: string): boolean {
 // Las voces cargan de a poco: pedirlas temprano para que estén cuando llegue el primer aviso
 if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.getVoices();
 
-/** Entró un pedido nuevo: sirena fuerte y después una voz que dice "¡Nuevo pedido!" (tiene que oírse en el galpón) */
-export function sonarNuevo() {
+/** Sirena y después la voz: "¡Nuevo pedido! ¡Nuevo pedido! Para Juan Pérez." */
+export function sonarNuevo(clientes: string[] = []) {
   const dura = sirena();
-  setTimeout(() => { hablar('¡Nuevo pedido! ¡Nuevo pedido!'); }, dura * 1000 + 150);
+  const nombres = clientes.map((c) => c.trim()).filter(Boolean);
+  let texto = '¡Nuevo pedido! ¡Nuevo pedido!';
+  if (nombres.length === 1) texto += ` Para ${nombres[0]}.`;
+  else if (nombres.length > 1) {
+    const lista = nombres.slice(0, 3);
+    texto = `¡${nombres.length} pedidos nuevos! Para ${lista.slice(0, -1).join(', ')} y ${lista[lista.length - 1]}${nombres.length > 3 ? ', y más' : ''}.`;
+  }
+  setTimeout(() => { hablar(texto); }, dura * 1000 + 150);
 }
 
 /**

@@ -226,7 +226,7 @@ export default function Deposito() {
     const nuevos = llegaron.filter((o) => o.estado === 'pendiente' && ms - new Date(o.creado_at).getTime() < 15 * 60_000);
     if (!nuevos.length) return;
     setAvisos((a) => [...nuevos.map((o) => ({ id: o.id, cliente: o.cliente, detalle: `${o.vendedora || 'Sin canal'} · ${plural(o.bultos, 'bulto', 'bultos')} · ${o.envio}` })), ...a].slice(0, 5));
-    if (sonidoRef.current) sonarNuevo();
+    if (sonidoRef.current) sonarNuevo(nuevos.map((o) => o.cliente));
     notificar(nuevos.length === 1 ? 'Nuevo pedido para preparar' : `${nuevos.length} pedidos nuevos`, nuevos.map((o) => `${o.cliente} · ${plural(o.bultos, 'bulto', 'bultos')}`).join('\n'));
   }, [lista, status]); // eslint-disable-line react-hooks/exhaustive-deps
   // Cada cartel de pedido nuevo se va solo al minuto
@@ -359,7 +359,7 @@ export default function Deposito() {
     <section onClick={(e) => { if (!(e.target as HTMLElement).closest('input,button,a,select,textarea,tr')) foco(); }}>
       <div className="row" style={{ marginTop: 12 }}>
         <span className="sp" />
-        <button type="button" className="ghost" onClick={() => sonarNuevo()} title="Suena igual que cuando entra un pedido nuevo">🔊 Probar aviso</button>
+        <button type="button" className="ghost" onClick={() => sonarNuevo(['Juan Pérez'])} title="Suena igual que cuando entra un pedido nuevo">🔊 Probar aviso</button>
         <button type="button" className={`ghost ${sonido ? '' : 'dan'}`} onClick={cambiarSonido} aria-pressed={sonido}>
           {sonido ? '🔔 Avisos con sonido' : '🔕 Avisos en silencio'}
         </button>
