@@ -4,7 +4,7 @@ import { useStore } from '@/lib/store';
 import type { Orden } from '@/lib/types';
 import { EST, ahora, copiar, daysAgo, esAndreani, esBigger, fDate, fT, hoy, isToday, key, norm, plural, segsDe, ymd } from '@/lib/utils';
 import { sonarNuevo } from '@/lib/voz';
-import { LimiteMl, Modal, Resultado, useResultado } from './ui';
+import { Items, LimiteMl, Modal, Resultado, useResultado } from './ui';
 
 /** Hora en que pasan a retirar (Andreani, colecta de Mercado Envíos y Flex) */
 const HORA_RETIRO = 17;
@@ -68,6 +68,8 @@ export default function Deposito() {
   const [q, setQ] = useState('');
   const [tr, setTr] = useState<Grupo | ''>('');
   const [busy, setBusy] = useState(false);
+  const [abiertos, setAbiertos] = useState<Set<string>>(() => new Set());
+  const verItems = (id: string) => setAbiertos((a) => { const n = new Set(a); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [pick, setPick] = useState<string | null>(null);
   const [pq, setPq] = useState('');
   const [tab, setTab] = useState<'tablero' | 'env'>('tablero');
@@ -302,15 +304,14 @@ export default function Deposito() {
     const quien = enviado ? `Salió ${hm(o.despachado_at)}${o.despachado_por ? ' · ' + o.despachado_por : ''}`
       : et === 'prep' ? `Preparando: ${o.preparando_por || '—'} ${hm(o.preparando_at)}`
       : et === 'listo' ? `Armado por ${o.preparado_por || '—'} ${hm(o.preparado_at)}` : '';
-    const items = (o.items || []).join(' · ');
-    const detalle = [o.vendedora, enviado ? '' : 'cargado ' + fT(o.creado_at), items].filter(Boolean).join(' · ');
+    const abierto = abiertos.has(o.id);
+    const detalle = [o.vendedora, enviado ? '' : 'cargado ' + fT(o.creado_at)].filter(Boolean).join(' · ');
     return (
-      <article key={o.id} className={`fl ${enviado ? (inc ? 'verde inc' : 'verde') : 'rojo'} ${!enviado && urgente(o) ? 'urg' : ''}`}>
+      <article key={o.id} className={`fl ${enviado ? (inc ? 'verde inc' : 'verde') : 'rojo'} ${!enviado && urgente(o) ? 'urg' : ''} ${abierto ? 'abierto' : ''}`}>
         <div className="bx" title={plural(o.bultos, 'bulto', 'bultos')}><b>{o.bultos}</b>{o.bultos === 1 ? 'bto' : 'btos'}</div>
-        <button type="button" className="cl" onClick={() => setDetalle(o.id)} title={[detalle, o.notas].filter(Boolean).join('\n')}>
-          <b>{o.cliente}</b>
+        <button type="button" className="cl" onClick={() => setDetalle(o.id)} title="Abrir el pedido completo">
+          <b>{o.cliente}{o.notas ? <span title={o.notas}> 📝</span> : null}</b>
           <small>{detalle}</small>
-          {o.notas && <small className="nt">📝 {o.notas}</small>}
         </button>
         <div className="tags">
           <span className={`tg ${grupo(o)}`}>{o.envio}</span>
@@ -318,14 +319,22 @@ export default function Deposito() {
           {quien && <span className={`tg ${enviado ? 'ok' : 'quien'}`}>{enviado ? '✓ ' : ''}{quien}</span>}
           {andreani && total > 0 && (enviado ? inc : leidas > 0) && <span className={inc ? 'tb pend' : 'tg ok'} title={segsDe(o).join(' · ')}>{leidas}/{total} etiq.</span>}
         </div>
-        {!enviado && (
-          <div className="acts">
+        <div className="acts">
+          {!enviado && (<>
             {et === 'pend'
               ? <button type="button" className="go emp" onClick={() => mover(o, 'prep')}>Empezar</button>
               : <button type="button" onClick={() => mover(o, 'pend')} title="Saca el nombre de quien lo está preparando">Dejar</button>}
             {andreani
               ? <span className="hint" title={esBigger(o) ? 'Escaneá UNA sola etiqueta' : 'Escaneá la etiqueta'}>{esBigger(o) ? 'Escaneá 1 etiq.' : 'Escaneá'} ↑</span>
               : <button type="button" className="go env" onClick={() => marcarEnviado(o)} title="Marcar enviado / entregado">Enviado</button>}
+          </>)}
+          <button type="button" className={abierto ? 'on' : ''} onClick={() => verItems(o.id)} aria-expanded={abierto}>{abierto ? 'Cerrar' : 'Ver'}</button>
+        </div>
+        {abierto && (
+          <div className="lleva">
+            {(o.items || []).length ? <Items o={o} /> : <span className="sub small">Sin productos cargados</span>}
+            {o.notas && <div className="nt">📝 {o.notas}</div>}
+            {total > 0 && <div className="mono small sub">{segsDe(o).join(' · ')}</div>}
           </div>
         )}
       </article>
