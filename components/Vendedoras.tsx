@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '@/lib/store';
 import type { Orden } from '@/lib/types';
-import { copiar, daysAgo, fDate, hoy, isToday, plural, up, ymd } from '@/lib/utils';
+import { copiar, fDate, hoy, plural, up, ymd } from '@/lib/utils';
 
 /** Tabla de envíos por vendedora: nombre que se muestra y cómo se reconoce en "Vendedora / canal" */
 export const TABLA_VEND = [
@@ -15,21 +15,44 @@ const verMonto = (n?: number | null) => (n == null ? '' : '$ ' + n.toLocaleStrin
 /** Para pegar en Excel / Sheets en castellano: sin separador de miles, coma decimal */
 const excelMonto = (n?: number | null) => (n == null ? '' : String(n).replace('.', ','));
 
-type Per = 'hoy' | 'ayer' | '7' | '30' | 'mes';
-const PERIODOS: [Per, string][] = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['7', '7 días'], ['30', '30 días'], ['mes', 'Este mes']];
-const NOMBRE: Record<Per, string> = { hoy: 'hoy', ayer: 'ayer', 7: 'últimos 7 días', 30: 'últimos 30 días', mes: 'este mes' };
+/**
+ * La comisión se cobra por semana: de lunes a domingo. Arranca sola cada lunes en "Esta semana";
+ * "Semana pasada" queda para liquidar lo que cerró el domingo.
+ */
+type Per = 'semana' | 'pasada' | 'hoy' | 'mes';
+const PERIODOS: [Per, string][] = [['semana', 'Esta semana'], ['pasada', 'Semana pasada'], ['hoy', 'Hoy'], ['mes', 'Este mes']];
+
+/** Lunes y domingo (YYYY-MM-DD) de la semana actual (atras = 0) o de las anteriores */
+function semana(atras = 0): [string, string] {
+  const l = new Date();
+  l.setHours(12, 0, 0, 0);
+  l.setDate(l.getDate() - ((l.getDay() + 6) % 7) - 7 * atras); // getDay: 0 = domingo
+  const d = new Date(l);
+  d.setDate(l.getDate() + 6);
+  return [ymd(l), ymd(d)];
+}
+const corta = (f: string) => f.slice(8, 10) + '/' + f.slice(5, 7);
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function nombrePer(per: Per): string {
+  if (per === 'semana' || per === 'pasada') {
+    const [a, b] = semana(per === 'pasada' ? 1 : 0);
+    return `${per === 'semana' ? 'esta semana' : 'semana pasada'} (lun ${corta(a)} al dom ${corta(b)})`;
+  }
+  if (per === 'mes') return MESES[new Date().getMonth()];
+  return 'hoy';
+}
 
 export default function Vendedoras() {
   const { lista, setDetalle } = useStore();
-  const [per, setPer] = useState<Per>('hoy');
+  const [per, setPer] = useState<Per>('semana');
   const [msg, setMsg] = useState('');
 
   const enPeriodo = (o: Orden) => {
     const d = o.fecha, cargado = ymd(new Date(o.creado_at));
-    if (per === 'ayer') return d === daysAgo(1) || cargado === daysAgo(1);
     if (per === 'mes') return d.slice(0, 7) === hoy().slice(0, 7);
-    if (per === 'hoy') return d >= hoy() || isToday(o.creado_at);
-    return d >= daysAgo(Number(per) - 1) || isToday(o.creado_at);
+    if (per === 'hoy') return d === hoy() || cargado === hoy();
+    const [a, b] = semana(per === 'pasada' ? 1 : 0);
+    return d >= a && d <= b;
   };
 
   const porVend = useMemo(() => TABLA_VEND.map(({ nombre, es }) => {
@@ -63,7 +86,7 @@ export default function Vendedoras() {
           </div>
         </div>
         <p className="sub" style={{ margin: '6px 0 0' }}>
-          Se cargan desde Logística, en “Vendedora / canal” (TANIA o MAGA…) con el monto del envío. Tocá un pedido para verlo o completar el monto.
+          Se cargan desde Logística, en “Vendedora / canal” (TANIA o MAGA…) con el monto del envío. Tocá un pedido para verlo o completar el monto. La comisión va por semana, de lunes a domingo: cada lunes arranca de cero.
         </p>
         {msg && <p className="sub" style={{ margin: '8px 0 0' }}>{msg}</p>}
       </div>
@@ -73,7 +96,7 @@ export default function Vendedoras() {
           <div className="row">
             <h2 style={{ margin: 0 }}>{nombre}</h2>
             <span className="sub" style={{ margin: 0 }}>
-              {NOMBRE[per]} · {plural(filas.length, 'pedido', 'pedidos')} · total envío <b>{verMonto(total) || '$ 0'}</b>
+              {nombrePer(per)} · {plural(filas.length, 'pedido', 'pedidos')} · total envío <b>{verMonto(total) || '$ 0'}</b>
               {sinMonto ? <> · <span className="tb pend">{sinMonto} sin monto</span></> : ''}
             </span>
             <span className="sp" />
@@ -95,7 +118,7 @@ export default function Vendedoras() {
               </tbody>
               <tfoot><tr><td /><td /><td /><td style={{ fontWeight: 800 }}>TOTAL</td><td className="n" style={{ fontWeight: 800 }}>{verMonto(total) || '$ 0'}</td></tr></tfoot>
             </table>
-          ) : <div className="empty">Sin pedidos de {nombre} {NOMBRE[per]}.</div>}
+          ) : <div className="empty">Sin pedidos de {nombre} {nombrePer(per)}.</div>}
         </div>
       ))}
     </section>
