@@ -106,10 +106,34 @@ function tonos(seq: [number, number][], tipo: OscillatorType = 'sine', vol = 0.1
     }
   } catch {}
 }
-/** Entró un pedido nuevo: dos tonos que suben, dos veces (fuerte: se tiene que oír en el galpón) */
-export const sonarNuevo = () => tonos([[1320, 0.18], [1980, 0.32], [1320, 0.18], [1980, 0.45]], 'triangle', 0.9);
-/** Se viene el retiro y faltan pedidos: tres pitidos fuertes, dos veces */
-export const sonarAlarma = () => tonos([[1760, 0.25], [1760, 0.25], [2350, 0.5], [1760, 0.25], [1760, 0.25], [2350, 0.6]], 'square', 0.45);
+/** Entró un pedido nuevo: despertador digital, 4 pitidos rápidos × 2 (fuerte: se tiene que oír en el galpón) */
+export function sonarNuevo() {
+  const bip: [number, number] = [2000, 0.09];
+  tonos([bip, bip, bip, bip], 'square', 0.5);
+  setTimeout(() => tonos([bip, bip, bip, bip], 'square', 0.5), 700);
+}
+/** Se viene el retiro y faltan pedidos: sirena que sube y baja, unos 3 segundos */
+export function sonarAlarma() {
+  try {
+    const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    actx = actx || new AC();
+    if (actx.state === 'suspended') actx.resume();
+    const t = actx.currentTime, vueltas = 4, d = 0.75;
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.connect(g); g.connect(actx.destination);
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(700, t);
+    for (let i = 0; i < vueltas; i++) {
+      o.frequency.linearRampToValueAtTime(1700, t + i * d + d / 2);
+      o.frequency.linearRampToValueAtTime(700, t + (i + 1) * d);
+    }
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.exponentialRampToValueAtTime(0.4, t + 0.05);
+    g.gain.setValueAtTime(0.4, t + vueltas * d - 0.1);
+    g.gain.exponentialRampToValueAtTime(0.001, t + vueltas * d);
+    o.start(t); o.stop(t + vueltas * d + 0.05);
+  } catch {}
+}
 
 export async function copiar(txt: string) {
   try {
