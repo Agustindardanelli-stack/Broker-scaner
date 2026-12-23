@@ -4,7 +4,7 @@ import { useStore } from '@/lib/store';
 import type { Orden } from '@/lib/types';
 import { EST, ahora, copiar, daysAgo, esAndreani, esBigger, fDate, fT, hoy, isToday, key, norm, plural, segsDe, ymd } from '@/lib/utils';
 import { sonarNuevo } from '@/lib/voz';
-import { Items, LimiteMl, Modal, Resultado, useResultado } from './ui';
+import { LimiteMl, Modal, Resultado, useResultado } from './ui';
 
 /** Hora en que pasan a retirar (Andreani, colecta de Mercado Envíos y Flex) */
 const HORA_RETIRO = 17;
@@ -302,49 +302,32 @@ export default function Deposito() {
     const quien = enviado ? `Salió ${hm(o.despachado_at)}${o.despachado_por ? ' · ' + o.despachado_por : ''}`
       : et === 'prep' ? `Preparando: ${o.preparando_por || '—'} ${hm(o.preparando_at)}`
       : et === 'listo' ? `Armado por ${o.preparado_por || '—'} ${hm(o.preparado_at)}` : '';
-    if (enviado) return (
-      <article key={o.id} className={`tj verde ${inc ? 'inc' : ''}`}>
-        <div className="h">
-          <div className="cl">{o.cliente}<small>{o.vendedora}</small></div>
-          <div className="bx"><b>{o.bultos}</b>{o.bultos === 1 ? 'bulto' : 'bultos'}</div>
-        </div>
-        <div className="tags">
-          <span className={`tg ${grupo(o)}`}>{o.envio}</span>
-          <span className="tg ok">✓ {quien}</span>
-          {inc && <span className="tb pend">Faltan {total - leidas} etiqueta{total - leidas === 1 ? '' : 's'}</span>}
-        </div>
-        {total > 0 && <div className="mono small sub" style={{ margin: 0 }}>{segsDe(o).join(' · ')}</div>}
-        <div className="acts"><button type="button" onClick={() => setDetalle(o.id)}>Ver</button></div>
-      </article>
-    );
+    const items = (o.items || []).join(' · ');
+    const detalle = [o.vendedora, enviado ? '' : 'cargado ' + fT(o.creado_at), items].filter(Boolean).join(' · ');
     return (
-      <article key={o.id} className={`tj rojo ${urgente(o) ? 'urg' : ''}`}>
-        <div className="h">
-          <div className="cl">{o.cliente}<small>{o.vendedora} · cargado {fT(o.creado_at)}</small></div>
-          <div className="bx"><b>{o.bultos}</b>{o.bultos === 1 ? 'bulto' : 'bultos'}</div>
-        </div>
+      <article key={o.id} className={`fl ${enviado ? (inc ? 'verde inc' : 'verde') : 'rojo'} ${!enviado && urgente(o) ? 'urg' : ''}`}>
+        <div className="bx" title={plural(o.bultos, 'bulto', 'bultos')}><b>{o.bultos}</b>{o.bultos === 1 ? 'bto' : 'btos'}</div>
+        <button type="button" className="cl" onClick={() => setDetalle(o.id)} title={[detalle, o.notas].filter(Boolean).join('\n')}>
+          <b>{o.cliente}</b>
+          <small>{detalle}</small>
+          {o.notas && <small className="nt">📝 {o.notas}</small>}
+        </button>
         <div className="tags">
           <span className={`tg ${grupo(o)}`}>{o.envio}</span>
-          <LimiteMl o={o} />
-          {quien && <span className="tg quien">{quien}</span>}
+          {!enviado && <LimiteMl o={o} />}
+          {quien && <span className={`tg ${enviado ? 'ok' : 'quien'}`}>{enviado ? '✓ ' : ''}{quien}</span>}
+          {andreani && total > 0 && (enviado ? inc : leidas > 0) && <span className={inc ? 'tb pend' : 'tg ok'} title={segsDe(o).join(' · ')}>{leidas}/{total} etiq.</span>}
         </div>
-        <Items o={o} />
-        {o.notas && <div className="nt">{o.notas}</div>}
-        {andreani && leidas > 0 && (
-          <div>
-            <div className="et"><span>{esBigger(o) ? 'Bigger: una sola etiqueta' : 'Etiquetas escaneadas'}</span><span>{leidas} de {total}</span></div>
-            <div className="barra ch"><i style={{ width: `${Math.round((leidas / total) * 100)}%` }} /></div>
+        {!enviado && (
+          <div className="acts">
+            {et === 'pend'
+              ? <button type="button" className="go emp" onClick={() => mover(o, 'prep')}>Empezar</button>
+              : <button type="button" onClick={() => mover(o, 'pend')} title="Saca el nombre de quien lo está preparando">Dejar</button>}
+            {andreani
+              ? <span className="hint" title={esBigger(o) ? 'Escaneá UNA sola etiqueta' : 'Escaneá la etiqueta'}>{esBigger(o) ? 'Escaneá 1 etiq.' : 'Escaneá'} ↑</span>
+              : <button type="button" className="go env" onClick={() => marcarEnviado(o)} title="Marcar enviado / entregado">Enviado</button>}
           </div>
         )}
-        <div className="acts">
-          {et === 'pend'
-            ? <button type="button" className="go emp" onClick={() => mover(o, 'prep')}>Empezar a preparar</button>
-            : <button type="button" onClick={() => mover(o, 'pend')} title="Saca el nombre de quien lo está preparando">Dejar de preparar</button>}
-          {andreani
-            ? <span className="hint">{esBigger(o) ? 'Escaneá UNA sola etiqueta' : 'Escaneá la etiqueta'} ↑</span>
-            : <button type="button" className="go env" onClick={() => marcarEnviado(o)}>Marcar enviado / entregado</button>}
-          <button type="button" onClick={() => setDetalle(o.id)}>Ver</button>
-        </div>
       </article>
     );
   };

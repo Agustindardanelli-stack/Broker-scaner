@@ -261,3 +261,28 @@ td.h { white-space: nowrap; } td.n { text-align: right; }
 .login .card { width: min(420px, 100%); display: grid; gap: 14px; }
 .login .f { grid-column: auto; }
 .err { color: var(--bad); margin: 0; font-weight: 700; }
+
+/* Depósito: pedidos en filas compactas (una línea), para ver muchos sin bajar */
+.col:has(.fl) { gap: 4px; padding: 8px; }
+.fl { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); border-left: 4px solid var(--line); background: var(--card); min-height: 40px; }
+.fl.rojo { border-left-color: var(--bad); background: color-mix(in srgb, var(--bad) 6%, var(--card)); }
+.fl.verde { border-left-color: var(--ok); background: color-mix(in srgb, var(--ok) 6%, var(--card)); }
+.fl.verde.inc { border-left-color: var(--dep); background: color-mix(in srgb, var(--dep) 10%, var(--card)); }
+.fl.urg { border-color: var(--bad); }
+.fl .bx { flex: none; width: 38px; text-align: center; font-size: 10px; line-height: 1.1; color: var(--mut); }
+.fl .bx b { display: block; font-size: 17px; color: var(--ink); }
+.fl .cl { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left; border: 0; background: none; padding: 0; min-height: 0; color: inherit; font: inherit; cursor: pointer; }
+.fl .cl b, .fl .cl small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl .cl b { font-size: 14px; line-height: 1.25; }
+.fl .cl small { font-size: 12px; color: var(--mut); line-height: 1.25; }
+.fl .cl small.nt { color: var(--depI); font-weight: 600; }
+.fl .cl:hover b { text-decoration: underline; }
+.fl .tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 45%; }
+.fl .tg, .fl .tb { font-size: 11px; padding: 1px 7px; }
+.fl .acts { display: flex; gap: 4px; flex: none; align-items: center; }
+.fl .acts button { min-height: 30px; padding: 2px 10px; font-size: 13px; border-radius: 8px; }
+.fl .acts .go { font-weight: 800; }
+.fl .acts .go.emp { background: var(--dep); border-color: var(--dep); color: #121315; }
+.fl .acts .go.env { background: var(--ok); border-color: var(--ok); color: #121315; }
+.fl .hint { font-size: 12px; font-weight: 700; color: var(--ok); white-space: nowrap; }
+@media (max-width: 560px) { .fl { flex-wrap: wrap; } .fl .cl { flex-basis: calc(100% - 46px); } .fl .tags { max-width: none; justify-content: flex-start; } }
