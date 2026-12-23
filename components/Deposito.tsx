@@ -144,7 +144,7 @@ export default function Deposito() {
       a === 'prep' && etapa(o) === 'pend' ? { preparando_at: now, preparando_por: oper }
       : a === 'prep' ? { estado: 'pendiente', preparado_at: null, preparado_por: null }
       : a === 'listo' ? { estado: 'preparado', preparado_at: now, preparado_por: oper, preparando_at: o.preparando_at || now, preparando_por: o.preparando_por || oper }
-      : { preparando_at: null, preparando_por: null };
+      : { estado: 'pendiente', preparando_at: null, preparando_por: null, preparado_at: null, preparado_por: null };
     err(await actualizar(o.id, patch));
     foco();
   };
@@ -179,15 +179,13 @@ export default function Deposito() {
   // ---- Lo que falta salir ----
   const todosPend = useMemo(() => lista.filter(porSalir), [lista]);
   const urgentes = useMemo(() => todosPend.filter(urgente), [todosPend, dia]); // eslint-disable-line react-hooks/exhaustive-deps
-  const tablero = useMemo(() => {
-    const k = key(q);
-    const l = todosPend
-      .filter((o) => (!tr || grupo(o) === tr) && (!k || key(o.cliente).includes(k)))
-      .sort((a, b) => (Number(urgente(b)) - Number(urgente(a)))
-        || (a.ml_limite_despacho || '9').localeCompare(b.ml_limite_despacho || '9')
-        || a.fecha.localeCompare(b.fecha) || a.creado_at.localeCompare(b.creado_at));
-    return { pend: l.filter((o) => etapa(o) === 'pend'), prep: l.filter((o) => etapa(o) === 'prep'), listo: l.filter((o) => etapa(o) === 'listo') };
-  }, [todosPend, q, tr, dia]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Tablero: lo que coincide con el filtro de transporte y la búsqueda */
+  const pasaFiltro = (o: Orden) => { const k = key(q); return (!tr || grupo(o) === tr) && (!k || key(o.cliente).includes(k)); };
+  const porPreparar = useMemo(() => todosPend.filter(pasaFiltro)
+    .sort((a, b) => (Number(urgente(b)) - Number(urgente(a)))
+      || (a.ml_limite_despacho || '9').localeCompare(b.ml_limite_despacho || '9')
+      || a.fecha.localeCompare(b.fecha) || a.creado_at.localeCompare(b.creado_at)),
+  [todosPend, q, tr, dia]); // eslint-disable-line react-hooks/exhaustive-deps
   const chips = useMemo(() => GRUPOS.map(([g, nombre]) => ({ g, nombre, n: todosPend.filter((o) => grupo(o) === g).length })).filter((c) => c.n), [todosPend]);
 
   // ---- Retiro de hoy ----
@@ -289,14 +287,37 @@ export default function Deposito() {
       .slice(0, 40);
   }, [lista, pq]);
 
+  /** Enviados hoy, con el mismo filtro: los incompletos primero, después el último que salió */
+  const enviadosTablero = useMemo(() => enviadosHoy.filter(pasaFiltro)
+    .sort((a, b) => (Number(incompleto(b)) - Number(incompleto(a))) || (b.despachado_at || '').localeCompare(a.despachado_at || '')),
+  [enviadosHoy, q, tr]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const tarjeta = (o: Orden) => {
     const et = etapa(o);
+    const enviado = o.estado === 'despachado';
     const andreani = esAndreani(o.envio);
     const { leidas, total } = lectura(o);
-    const quien = et === 'prep' ? `Preparando: ${o.preparando_por || '—'} ${hm(o.preparando_at)}`
+    const inc = incompleto(o);
+    const quien = enviado ? `Salió ${hm(o.despachado_at)}${o.despachado_por ? ' · ' + o.despachado_por : ''}`
+      : et === 'prep' ? `Preparando: ${o.preparando_por || '—'} ${hm(o.preparando_at)}`
       : et === 'listo' ? `Armado por ${o.preparado_por || '—'} ${hm(o.preparado_at)}` : '';
+    if (enviado) return (
+      <article key={o.id} className={`tj verde ${inc ? 'inc' : ''}`}>
+        <div className="h">
+          <div className="cl">{o.cliente}<small>{o.vendedora}</small></div>
+          <div className="bx"><b>{o.bultos}</b>{o.bultos === 1 ? 'bulto' : 'bultos'}</div>
+        </div>
+        <div className="tags">
+          <span className={`tg ${grupo(o)}`}>{o.envio}</span>
+          <span className="tg ok">✓ {quien}</span>
+          {inc && <span className="tb pend">Faltan {total - leidas} etiqueta{total - leidas === 1 ? '' : 's'}</span>}
+        </div>
+        {total > 0 && <div className="mono small sub" style={{ margin: 0 }}>{segsDe(o).join(' · ')}</div>}
+        <div className="acts"><button type="button" onClick={() => setDetalle(o.id)}>Ver</button></div>
+      </article>
+    );
     return (
-      <article key={o.id} className={`tj ${urgente(o) ? 'urg' : ''}`}>
+      <article key={o.id} className={`tj rojo ${urgente(o) ? 'urg' : ''}`}>
         <div className="h">
           <div className="cl">{o.cliente}<small>{o.vendedora} · cargado {fT(o.creado_at)}</small></div>
           <div className="bx"><b>{o.bultos}</b>{o.bultos === 1 ? 'bulto' : 'bultos'}</div>
@@ -308,29 +329,29 @@ export default function Deposito() {
         </div>
         <Items o={o} />
         {o.notas && <div className="nt">{o.notas}</div>}
-        {et === 'listo' && andreani && (
+        {andreani && leidas > 0 && (
           <div>
-            <div className="et"><span>{esBigger(o) ? 'Bigger: una sola etiqueta' : 'Etiquetas escaneadas'}</span><span>{total ? `${leidas} de ${total}` : 'sin etiqueta cargada'}</span></div>
-            <div className="barra ch"><i style={{ width: total ? `${Math.round((leidas / total) * 100)}%` : '0%' }} /></div>
+            <div className="et"><span>{esBigger(o) ? 'Bigger: una sola etiqueta' : 'Etiquetas escaneadas'}</span><span>{leidas} de {total}</span></div>
+            <div className="barra ch"><i style={{ width: `${Math.round((leidas / total) * 100)}%` }} /></div>
           </div>
         )}
         <div className="acts">
-          {et !== 'pend' && <button type="button" onClick={() => mover(o, et === 'listo' ? 'prep' : 'pend')} aria-label="Volver al paso anterior">← Volver</button>}
-          {et === 'pend' && <button type="button" className="go emp" onClick={() => mover(o, 'prep')}>Empezar a preparar</button>}
-          {et === 'prep' && <button type="button" className="go fin" onClick={() => mover(o, 'listo')}>Terminé: está armado</button>}
-          {et === 'listo' && (andreani
+          {et === 'pend'
+            ? <button type="button" className="go emp" onClick={() => mover(o, 'prep')}>Empezar a preparar</button>
+            : <button type="button" onClick={() => mover(o, 'pend')} title="Saca el nombre de quien lo está preparando">Dejar de preparar</button>}
+          {andreani
             ? <span className="hint">{esBigger(o) ? 'Escaneá UNA sola etiqueta' : 'Escaneá la etiqueta'} ↑</span>
-            : <button type="button" className="go env" onClick={() => marcarEnviado(o)}>Marcar enviado / entregado</button>)}
+            : <button type="button" className="go env" onClick={() => marcarEnviado(o)}>Marcar enviado / entregado</button>}
           <button type="button" onClick={() => setDetalle(o.id)}>Ver</button>
         </div>
       </article>
     );
   };
 
-  const columna = (k: Etapa, titulo: string, l: Orden[]) => (
+  const columna = (k: 'rojo' | 'verde', titulo: string, l: Orden[], vacia: string) => (
     <div className={`col ${k}`}>
-      <div className="hd"><h3>{titulo}</h3><span className="c">{l.length}</span></div>
-      {l.length ? l.map(tarjeta) : <div className="vacia">Nada por acá</div>}
+      <div className="hd"><h3>{titulo}</h3><span className="c">{l.length}</span><span className="sp" style={{ flex: 1 }} /><span className="sub small">{plural(sumaBultos(l), 'bulto', 'bultos')}</span></div>
+      {l.length ? l.map(tarjeta) : <div className="vacia">{vacia}</div>}
     </div>
   );
 
@@ -414,7 +435,7 @@ export default function Deposito() {
             <h2 style={{ margin: 0 }}>Tablero de trabajo</h2><span className="sp" />
             <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar cliente…" aria-label="Buscar cliente" />
           </div>
-          <p className="sub" style={{ margin: '4px 0 10px' }}>Empezar → armado → escanear. Lo urgente de Mercado Libre va arriba; después, del más viejo al más nuevo.</p>
+          <p className="sub" style={{ margin: '4px 0 10px' }}>En rojo lo que falta preparar (lo urgente de Mercado Libre arriba, después del más viejo al más nuevo). En verde lo que ya salió hoy.</p>
           {chips.length > 1 && (
             <div className="chips">
               <button type="button" className={tr === '' ? 'on' : ''} onClick={() => setTr('')}>Todos ({todosPend.length})</button>
@@ -426,9 +447,8 @@ export default function Deposito() {
             </div>
           )}
           <div className="tablero">
-            {columna('pend', 'Por preparar', tablero.pend)}
-            {columna('prep', 'En preparación', tablero.prep)}
-            {columna('listo', 'Listo para despachar', tablero.listo)}
+            {columna('rojo', 'Por preparar', porPreparar, 'No queda nada por preparar ✓')}
+            {columna('verde', 'Enviados hoy', enviadosTablero, 'Todavía no salió nada hoy')}
           </div>
         </div>
       )}

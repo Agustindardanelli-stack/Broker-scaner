@@ -138,9 +138,14 @@ h3 { margin: 0 0 6px; font-size: 22px; line-height: 1.2; }
 .barra { height: 12px; border-radius: 999px; background: var(--line); overflow: hidden; margin: 6px 0 4px; }
 .barra i { display: block; height: 100%; border-radius: 999px; background: var(--dep); }
 .barra.ch { height: 8px; } .barra.ch i, .barra.lleno i { background: var(--ok); }
-.tablero { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; align-items: start; margin-top: 12px; }
+.tablero { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; align-items: start; margin-top: 12px; }
 .col { background: var(--bg); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 12px; border-top: 4px solid var(--dep); min-height: 160px; }
-.col.prep { border-top-color: var(--retI); } .col.listo { border-top-color: var(--ok); }
+.col.rojo { border-top-color: var(--bad); } .col.verde { border-top-color: var(--ok); }
+.col.rojo .hd h3 { color: var(--bad); } .col.verde .hd h3 { color: var(--ok); }
+.tj.rojo { border: 2px solid var(--bad); background: color-mix(in srgb, var(--bad) 9%, var(--card)); }
+.tj.verde { border: 2px solid var(--ok); background: color-mix(in srgb, var(--ok) 9%, var(--card)); }
+.tj.verde.inc { border-color: var(--dep); background: color-mix(in srgb, var(--dep) 12%, var(--card)); }
+.tg.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 18%, transparent); }
 .col .hd { display: flex; align-items: center; gap: 8px; } .col .hd h3 { margin: 0; font-size: 18px; }
 .col .hd .c { background: var(--line); border-radius: 999px; padding: 0 10px; font-weight: 700; }
 .col .vacia { color: var(--mut); text-align: center; padding: 20px 8px; border: 1px dashed var(--line); border-radius: 12px; }
