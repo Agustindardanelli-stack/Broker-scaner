@@ -109,20 +109,28 @@ export function hablar(texto: string): boolean {
 // Las voces cargan de a poco: pedirlas temprano para que estén cuando llegue el primer aviso
 if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.getVoices();
 
-/** Entró un pedido nuevo: una voz dice "¡Nuevo pedido!" dos veces; si la compu no tiene voz en español, suena la sirena */
+/** Entró un pedido nuevo: sirena fuerte y después una voz que dice "¡Nuevo pedido!" (tiene que oírse en el galpón) */
 export function sonarNuevo() {
-  if (!hablar('¡Nuevo pedido! ¡Nuevo pedido!')) sirena();
+  const dura = sirena();
+  setTimeout(() => { hablar('¡Nuevo pedido! ¡Nuevo pedido!'); }, dura * 1000 + 150);
 }
 
-/** Sirena que sube y baja, unos 3 segundos (respaldo cuando no hay voz) */
-function sirena() {
+/**
+ * Sirena que sube y baja (unos 3 s). Pasa por un compresor para poder subirle la ganancia
+ * más allá de lo normal sin que se rompa el sonido: así suena más fuerte. Devuelve cuánto dura.
+ */
+function sirena(): number {
+  const vueltas = 4, d = 0.75;
   try {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     actx = actx || new AC();
     if (actx.state === 'suspended') actx.resume();
-    const t = actx.currentTime, vueltas = 4, d = 0.75;
+    const t = actx.currentTime;
+    const comp = actx.createDynamicsCompressor();
+    comp.threshold.value = -24; comp.knee.value = 6; comp.ratio.value = 12; comp.attack.value = 0.002; comp.release.value = 0.2;
+    comp.connect(actx.destination);
     const o = actx.createOscillator(), g = actx.createGain();
-    o.connect(g); g.connect(actx.destination);
+    o.connect(g); g.connect(comp);
     o.type = 'sawtooth';
     o.frequency.setValueAtTime(700, t);
     for (let i = 0; i < vueltas; i++) {
@@ -130,11 +138,12 @@ function sirena() {
       o.frequency.linearRampToValueAtTime(700, t + (i + 1) * d);
     }
     g.gain.setValueAtTime(0.001, t);
-    g.gain.exponentialRampToValueAtTime(0.4, t + 0.05);
-    g.gain.setValueAtTime(0.4, t + vueltas * d - 0.1);
+    g.gain.exponentialRampToValueAtTime(3, t + 0.05);
+    g.gain.setValueAtTime(3, t + vueltas * d - 0.1);
     g.gain.exponentialRampToValueAtTime(0.001, t + vueltas * d);
     o.start(t); o.stop(t + vueltas * d + 0.05);
   } catch {}
+  return vueltas * d;
 }
 
 export async function copiar(txt: string) {
