@@ -89,6 +89,28 @@ export function beep(ok: boolean) {
   } catch {}
 }
 
+/** Secuencia de tonos [frecuencia Hz, duración s]. Los navegadores solo suenan después de que alguien tocó la página. */
+function tonos(seq: [number, number][], tipo: OscillatorType = 'sine', vol = 0.16) {
+  try {
+    const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    actx = actx || new AC();
+    if (actx.state === 'suspended') actx.resume();
+    let t = actx.currentTime;
+    for (const [f, d] of seq) {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.connect(g); g.connect(actx.destination);
+      o.type = tipo; o.frequency.value = f;
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+      o.start(t); o.stop(t + d);
+      t += d + 0.04;
+    }
+  } catch {}
+}
+/** Entró un pedido nuevo: dos tonos que suben */
+export const sonarNuevo = () => tonos([[880, 0.16], [1320, 0.28]]);
+/** Se viene el retiro y faltan pedidos: tres pitidos fuertes */
+export const sonarAlarma = () => tonos([[660, 0.22], [660, 0.22], [990, 0.4]], 'square', 0.12);
+
 export async function copiar(txt: string) {
   try {
     await navigator.clipboard.writeText(txt);

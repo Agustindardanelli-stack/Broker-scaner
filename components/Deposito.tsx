@@ -2,11 +2,23 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useStore } from '@/lib/store';
 import type { Orden } from '@/lib/types';
-import { EST, ahora, copiar, daysAgo, esAndreani, esBigger, fDate, fT, hoy, isToday, key, norm, plural, segsDe, ymd } from '@/lib/utils';
+import { EST, ahora, copiar, daysAgo, esAndreani, esBigger, fDate, fT, hoy, isToday, key, norm, plural, segsDe, sonarAlarma, sonarNuevo, ymd } from '@/lib/utils';
 import { Items, LimiteMl, Modal, Resultado, useResultado } from './ui';
 
 /** Hora en que pasan a retirar (Andreani, colecta de Mercado Envíos y Flex) */
 const HORA_RETIRO = 17;
+/** Cuántos minutos antes del retiro empieza la alarma si quedan pedidos sin armar, y cada cuánto vuelve a sonar */
+const AVISO_ANTES_MIN = 60;
+const AVISO_CADA_MIN = 15;
+
+type Aviso = { id: string; cliente: string; detalle: string };
+/** Notificación de la compu, solo si la pestaña no está a la vista y dieron permiso */
+function notificar(titulo: string, cuerpo: string) {
+  try {
+    if (document.visibilityState === 'visible' || !('Notification' in window) || Notification.permission !== 'granted') return;
+    new Notification(titulo, { body: cuerpo, tag: titulo });
+  } catch {}
+}
 
 /** Pedidos que todavía no salieron (incluye los viejos que quedaron en "Listo para retiro") */
 const porSalir = (o: Orden) => o.estado === 'pendiente' || o.estado === 'preparado';
@@ -52,7 +64,7 @@ const sumaBultos = (l: Orden[]) => l.reduce((s, o) => s + (o.bultos || 0), 0);
 const hm = (t?: string | null) => (t ? new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : '');
 
 export default function Deposito() {
-  const { lista, ords, codeIdx, actualizar, oper, setDetalle } = useStore();
+  const { lista, ords, codeIdx, actualizar, oper, setDetalle, status } = useStore();
   const { res, n, show } = useResultado({ kind: 'idle', title: 'Listo para escanear', detail: 'Escaneá la etiqueta del bulto: encuentra el pedido y lo marca enviado. Si la etiqueta no está cargada, te pregunto de qué pedido es.' });
   const [val, setVal] = useState('');
   const [q, setQ] = useState('');
@@ -195,6 +207,52 @@ export default function Deposito() {
     return { nombre, pedidos: p.length, faltan: p.length - listos.length, bultos: sumaBultos(p), listos: sumaBultos(listos), urg: p.filter(urgente).length };
   }).filter((t) => t.pedidos), [todosPend, dia]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ---- Avisos: pedido nuevo y retiro que se viene ----
+  const [sonido, setSonido] = useState(true);
+  useEffect(() => { try { setSonido(localStorage.getItem('avisos') !== 'no'); } catch {} }, []);
+  const sonidoRef = useRef(sonido); sonidoRef.current = sonido;
+  const cambiarSonido = () => {
+    const si = !sonido;
+    setSonido(si);
+    try { localStorage.setItem('avisos', si ? 'si' : 'no'); } catch {}
+    if (si) {
+      sonarNuevo(); // también "destraba" el sonido del navegador
+      try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch {}
+    }
+  };
+
+  const [avisos, setAvisos] = useState<Aviso[]>([]);
+  const conocidos = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (status !== 'ok') return;
+    if (!conocidos.current) { conocidos.current = new Set(lista.map((o) => o.id)); return; } // lo que ya estaba al abrir no avisa
+    const llegaron = lista.filter((o) => !conocidos.current!.has(o.id));
+    llegaron.forEach((o) => conocidos.current!.add(o.id));
+    const nuevos = llegaron.filter((o) => o.estado === 'pendiente' && ms - new Date(o.creado_at).getTime() < 15 * 60_000);
+    if (!nuevos.length) return;
+    setAvisos((a) => [...nuevos.map((o) => ({ id: o.id, cliente: o.cliente, detalle: `${o.vendedora || 'Sin canal'} · ${plural(o.bultos, 'bulto', 'bultos')} · ${o.envio}` })), ...a].slice(0, 5));
+    if (sonidoRef.current) sonarNuevo();
+    notificar(nuevos.length === 1 ? 'Nuevo pedido para preparar' : `${nuevos.length} pedidos nuevos`, nuevos.map((o) => `${o.cliente} · ${plural(o.bultos, 'bulto', 'bultos')}`).join('\n'));
+  }, [lista, status]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Cada cartel de pedido nuevo se va solo al minuto
+  useEffect(() => {
+    if (!avisos.length) return;
+    const t = setTimeout(() => setAvisos((a) => a.slice(0, -1)), 60_000);
+    return () => clearTimeout(t);
+  }, [avisos]);
+
+  const sinArmar = useMemo(() => todosPend.filter((o) => etapa(o) !== 'listo' && (esAndreani(o.envio) || grupo(o) === 'me' || grupo(o) === 'flex')), [todosPend]);
+  const enAlarma = faltaMin > 0 && faltaMin <= AVISO_ANTES_MIN && sinArmar.length > 0;
+  const ultimaAlarma = useRef('');
+  useEffect(() => {
+    if (!enAlarma) return;
+    const tanda = `${dia}-${Math.floor((AVISO_ANTES_MIN - faltaMin) / AVISO_CADA_MIN)}`; // una por cada tramo de 15 min
+    if (ultimaAlarma.current === tanda) return;
+    ultimaAlarma.current = tanda;
+    if (sonidoRef.current) sonarAlarma();
+    notificar(`Retiro de las ${HORA_RETIRO}:00`, `Faltan ${faltaMin} min y hay ${plural(sinArmar.length, 'pedido', 'pedidos')} sin armar`);
+  }, [enAlarma, faltaMin, dia, sinArmar.length]);
+
   // ---- Lo que sale: enviados ----
   const diaEnvio = (o: Orden) => (o.despachado_at ? ymd(new Date(o.despachado_at)) : '');
   const enPeriodo = (o: Orden) => {
@@ -293,6 +351,31 @@ export default function Deposito() {
 
   return (
     <section onClick={(e) => { if (!(e.target as HTMLElement).closest('input,button,a,select,textarea,tr')) foco(); }}>
+      <div className="row" style={{ marginTop: 12 }}>
+        <span className="sp" />
+        <button type="button" className={`ghost ${sonido ? '' : 'dan'}`} onClick={cambiarSonido} aria-pressed={sonido}>
+          {sonido ? '🔔 Avisos con sonido' : '🔕 Avisos en silencio'}
+        </button>
+      </div>
+
+      {enAlarma && (
+        <div className="aviso alarma" role="alert">
+          <b>⏰ Faltan {faltaMin} min para el retiro de las {HORA_RETIRO}:00</b>
+          <span>{plural(sinArmar.length, 'pedido sin armar', 'pedidos sin armar')} ({plural(sumaBultos(sinArmar), 'bulto', 'bultos')}): {sinArmar.slice(0, 4).map((o) => o.cliente).join(', ')}{sinArmar.length > 4 ? '…' : ''}</span>
+        </div>
+      )}
+      {avisos.length > 0 && (
+        <div className="aviso nuevo" role="status">
+          <div style={{ flex: 1 }}>
+            <b>🆕 {avisos.length === 1 ? 'Entró un pedido nuevo' : `Entraron ${avisos.length} pedidos nuevos`}</b>
+            {avisos.map((a) => (
+              <button key={a.id} type="button" className="lnk" onClick={() => setDetalle(a.id)}><b>{a.cliente}</b> · {a.detalle}</button>
+            ))}
+          </div>
+          <button type="button" className="ghost" onClick={() => setAvisos([])}>Entendido</button>
+        </div>
+      )}
+
       <div className="dtop">
         <form className="scan dep" onSubmit={escanear} autoComplete="off">
           <label htmlFor="sd"><b>Escaneá la etiqueta</b> <span className="sub">· encuentra el pedido y lo marca enviado</span></label>
