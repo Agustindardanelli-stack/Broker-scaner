@@ -117,6 +117,64 @@ h3 { margin: 0 0 6px; font-size: 22px; line-height: 1.2; }
 .pill.despachado { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
 .pill.cancelado { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); text-decoration: line-through; }
 
+/* Depósito: escáner + resultado, números, retiro y tablero */
+.dtop { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; margin-top: 16px; }
+.dtop .scan { margin-top: 0; }
+.dtop > .res { margin-top: 0; min-height: 100%; border: 1px solid var(--line); background: var(--card); padding: 18px 20px; }
+.dtop > .res.ok { border: 2px solid var(--ok); background: color-mix(in srgb, var(--ok) 14%, var(--card)); }
+.dtop > .res.bad { border: 2px solid var(--bad); background: color-mix(in srgb, var(--bad) 14%, var(--card)); }
+.dtop > .res.warn { border: 2px solid var(--dep); background: color-mix(in srgb, var(--dep) 14%, var(--card)); }
+.dtop > .res .ic { width: 68px; height: 68px; font-size: 34px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; margin-top: 16px; }
+.kpi { text-align: left; display: block; height: auto; border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; background: var(--card); font-weight: 500; }
+.kpi .k { font-size: 13px; font-weight: 700; color: var(--mut); letter-spacing: .04em; }
+.kpi .n { display: block; font-size: 38px; font-weight: 800; line-height: 1.1; }
+.kpi .s { color: var(--mut); }
+.kpi.bad { border: 2px solid var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--card)); } .kpi.bad .k { color: var(--bad); }
+.kpi.warn { border: 2px solid var(--dep); background: color-mix(in srgb, var(--dep) 12%, var(--card)); } .kpi.warn .k { color: var(--depI); }
+.kpi.okn .n { color: var(--ok); }
+.retiro { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; margin-top: 12px; }
+.barra { height: 12px; border-radius: 999px; background: var(--line); overflow: hidden; margin: 6px 0 4px; }
+.barra i { display: block; height: 100%; border-radius: 999px; background: var(--dep); }
+.barra.ch { height: 8px; } .barra.ch i, .barra.lleno i { background: var(--ok); }
+.tablero { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; align-items: start; margin-top: 12px; }
+.col { background: var(--bg); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 12px; border-top: 4px solid var(--dep); min-height: 160px; }
+.col.prep { border-top-color: var(--retI); } .col.listo { border-top-color: var(--ok); }
+.col .hd { display: flex; align-items: center; gap: 8px; } .col .hd h3 { margin: 0; font-size: 18px; }
+.col .hd .c { background: var(--line); border-radius: 999px; padding: 0 10px; font-weight: 700; }
+.col .vacia { color: var(--mut); text-align: center; padding: 20px 8px; border: 1px dashed var(--line); border-radius: 12px; }
+.tj { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.tj.urg { border: 2px solid var(--bad); }
+.tj .h { display: flex; gap: 10px; align-items: flex-start; }
+.tj .cl { flex: 1; font-size: 18px; font-weight: 800; line-height: 1.2; }
+.tj .cl small { display: block; font-size: 14px; font-weight: 500; color: var(--mut); }
+.tj .bx { text-align: center; background: var(--bg); border-radius: 12px; padding: 6px 12px; flex: none; font-size: 12px; color: var(--mut); }
+.tj .bx b { display: block; font-size: 26px; line-height: 1; color: var(--ink); }
+.tj .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tj .its { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.tj .its > li { background: var(--bg); border-radius: 8px; padding: 6px 10px; font-size: 14px; font-weight: 700; margin: 0; }
+.tj .nt { font-size: 14px; background: color-mix(in srgb, var(--dep) 20%, transparent); border-radius: 8px; padding: 6px 10px; }
+.tj .et { display: flex; justify-content: space-between; font-size: 13px; color: var(--mut); }
+.tj .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.tj .acts .go { flex: 1; min-height: 48px; font-weight: 800; }
+.tj .acts .go.emp { background: var(--dep); border-color: var(--dep); color: #121315; }
+.tj .acts .go.fin { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.tj .acts .go.env { background: var(--ok); border-color: var(--ok); color: #121315; }
+.tj .hint { flex: 1; align-self: center; font-weight: 700; color: var(--ok); }
+.tg { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; background: var(--bg); }
+.tg.andreani { color: var(--depI); background: color-mix(in srgb, var(--dep) 20%, transparent); }
+.tg.bigger { color: light-dark(#8a3c00, #ffbf85); background: color-mix(in srgb, #ff9f43 22%, transparent); }
+.tg.me { color: light-dark(#6b5a00, #f5e27a); background: color-mix(in srgb, #f5d000 22%, transparent); }
+.tg.flex { color: var(--ok); background: color-mix(in srgb, var(--ok) 18%, transparent); }
+.tg.local, .tg.otro { color: var(--retI); background: color-mix(in srgb, var(--ret) 18%, transparent); }
+.tg.quien { color: var(--retI); background: color-mix(in srgb, var(--ret) 22%, transparent); }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--mut); }
+.feed { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.feed:last-child { border-bottom: 0; }
+.feed .dot { margin-top: 7px; flex: none; background: var(--ok); } .feed .dot.inc { background: var(--dep); }
+.dbot { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; align-items: start; }
+.dbot .card.inc { border: 2px solid var(--dep); background: color-mix(in srgb, var(--dep) 8%, var(--card)); }
+
 /* Testeo de color */
 .tb { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .tb.ok { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }

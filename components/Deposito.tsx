@@ -2,11 +2,39 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useStore } from '@/lib/store';
 import type { Orden } from '@/lib/types';
-import { EST, ahora, copiar, daysAgo, esAndreani, esBigger, fDate, fT, hoy, key, norm, plural, segsDe, ymd } from '@/lib/utils';
-import { Modal, PedidoCard, Resultado, useResultado } from './ui';
+import { EST, ahora, copiar, daysAgo, esAndreani, esBigger, fDate, fT, hoy, isToday, key, norm, plural, segsDe, ymd } from '@/lib/utils';
+import { Items, LimiteMl, Modal, Resultado, useResultado } from './ui';
+
+/** Hora en que pasan a retirar (Andreani, colecta de Mercado Envíos y Flex) */
+const HORA_RETIRO = 17;
 
 /** Pedidos que todavía no salieron (incluye los viejos que quedaron en "Listo para retiro") */
 const porSalir = (o: Orden) => o.estado === 'pendiente' || o.estado === 'preparado';
+
+/** Columna del tablero */
+type Etapa = 'pend' | 'prep' | 'listo';
+const etapa = (o: Orden): Etapa => (o.estado === 'preparado' ? 'listo' : o.preparando_at ? 'prep' : 'pend');
+
+/** Transporte, para filtrar y para el retiro */
+type Grupo = 'andreani' | 'bigger' | 'me' | 'flex' | 'local' | 'otro';
+const grupo = (o: Orden): Grupo => {
+  if (esBigger(o)) return 'bigger';
+  if (esAndreani(o.envio)) return 'andreani';
+  const e = (o.envio || '').toUpperCase();
+  if (e.includes('FLEX')) return 'flex';
+  if (e.startsWith('MERCADO')) return 'me';
+  if (e.startsWith('RETIRA')) return 'local';
+  return 'otro';
+};
+const GRUPOS: [Grupo, string][] = [['andreani', 'Andreani'], ['bigger', 'Bigger'], ['me', 'Mercado Envíos'], ['flex', 'Flex'], ['local', 'Retira en local'], ['otro', 'Otro transporte']];
+const COLOR: Record<Grupo, string> = { andreani: 'var(--dep)', bigger: '#ff9f43', me: '#f5d000', flex: 'var(--ok)', local: 'var(--retI)', otro: 'var(--retI)' };
+
+/** Tiene que salir hoy según el plazo de Mercado Libre */
+const urgente = (o: Orden) => {
+  if (!o.ml_limite_despacho) return false;
+  const fin = new Date(); fin.setHours(23, 59, 59, 999);
+  return new Date(o.ml_limite_despacho) <= fin;
+};
 
 /** Etiquetas escaneadas / total de etiquetas del pedido (Bigger: con una sola alcanza) */
 const lectura = (o: Pick<Orden, 'segs' | 'envio'>) => {
@@ -21,25 +49,26 @@ const incompleto = (o: Orden) => {
   return o.estado === 'despachado' && total > 0 && leidas < total;
 };
 const sumaBultos = (l: Orden[]) => l.reduce((s, o) => s + (o.bultos || 0), 0);
-
-const box: React.CSSProperties = { flex: '1 1 160px', padding: '10px 14px', borderRadius: 10, border: '1px solid var(--line, #ccc)' };
+const hm = (t?: string | null) => (t ? new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : '');
 
 export default function Deposito() {
   const { lista, ords, codeIdx, actualizar, oper, setDetalle } = useStore();
-  const { res, n, show } = useResultado({ kind: 'idle', title: 'Listo para escanear', detail: 'Al escanear la etiqueta, el pedido queda como enviado a Andreani. Si la etiqueta no está cargada, te pregunto de qué pedido es.' });
+  const { res, n, show } = useResultado({ kind: 'idle', title: 'Listo para escanear', detail: 'Escaneá la etiqueta del bulto: encuentra el pedido y lo marca enviado. Si la etiqueta no está cargada, te pregunto de qué pedido es.' });
   const [val, setVal] = useState('');
   const [q, setQ] = useState('');
+  const [tr, setTr] = useState<Grupo | ''>('');
   const [busy, setBusy] = useState(false);
   const [pick, setPick] = useState<string | null>(null);
   const [pq, setPq] = useState('');
-  const [tab, setTab] = useState<'pend' | 'env'>('pend');
+  const [tab, setTab] = useState<'tablero' | 'env'>('tablero');
   const [per, setPer] = useState(0); // 0 = hoy, -1 = ayer, 7 = últimos 7 días
   const [eq, setEq] = useState('');
   const [cmsg, setCmsg] = useState('');
   const inRef = useRef<HTMLInputElement>(null);
-  // Para que "hoy" / "ayer" se actualicen solos al cambiar el día
-  const [dia, setDia] = useState(hoy());
-  useEffect(() => { const t = setInterval(() => setDia(hoy()), 60_000); return () => clearInterval(t); }, []);
+  // Reloj: "hoy", "ayer" y la cuenta regresiva del retiro se actualizan solos
+  const [ms, setMs] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setMs(Date.now()), 30_000); return () => clearInterval(t); }, []);
+  const dia = ymd(new Date(ms));
 
   const foco = () => setTimeout(() => { if (!pick) inRef.current?.focus(); }, 0);
   useEffect(() => { foco(); }, [pick]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -73,7 +102,7 @@ export default function Deposito() {
         ? `${code} · Bigger, ${plural(o.bultos, 'bulto', 'bultos')} con una sola etiqueta ✓`
         : `${code} · etiqueta ${leidas} de ${total}${leidas < total ? ' — faltan escanear etiquetas de este pedido' : ''}`
           + (total < o.bultos ? `\nOjo: el pedido dice ${o.bultos} bultos y tiene ${total} etiqueta(s).` : ''),
-      actions: [deshacer(o, code)],
+      actions: [deshacer(o, code), { label: 'Ver pedido', fn: () => setDetalle(o.id) }],
     });
   };
 
@@ -93,10 +122,22 @@ export default function Deposito() {
     if (err(await actualizar(o.id, enviar(o, { segs })))) avisoEnviado(o, segs, code);
   };
 
-  /** Pedidos que no van por Andreani (retira en local / otro transporte) */
+  /** Pedidos que no van por Andreani (Mercado Envíos, Flex, retira en local, otro transporte) */
   const marcarEnviado = async (o: Orden) => {
     if (err(await actualizar(o.id, enviar(o))))
       show({ kind: 'ok', title: 'ENVIADO / ENTREGADO', who: o.cliente, detail: `${plural(o.bultos, 'bulto', 'bultos')} · ${o.envio}` });
+  };
+
+  /** Tablero: mover el pedido de columna */
+  const mover = async (o: Orden, a: Etapa) => {
+    const now = ahora();
+    const patch: Partial<Orden> =
+      a === 'prep' && etapa(o) === 'pend' ? { preparando_at: now, preparando_por: oper }
+      : a === 'prep' ? { estado: 'pendiente', preparado_at: null, preparado_por: null }
+      : a === 'listo' ? { estado: 'preparado', preparado_at: now, preparado_por: oper, preparando_at: o.preparando_at || now, preparando_por: o.preparando_por || oper }
+      : { preparando_at: null, preparando_por: null };
+    err(await actualizar(o.id, patch));
+    foco();
   };
 
   const escanear = async (e: FormEvent) => {
@@ -108,9 +149,13 @@ export default function Deposito() {
     const id = codeIdx.get(code);
     if (!id) { setPick(code); setPq(''); return; }
     const o = ords.get(id)!;
+    if (o.estado === 'cancelado') {
+      show({ kind: 'bad', title: 'NO DESPACHAR', who: o.cliente, detail: `${code} · el pedido está cancelado. Separalo y avisale a Logística.`, actions: [{ label: 'Ver pedido', fn: () => setDetalle(o.id) }] });
+      return;
+    }
     const s = o.segs[code];
     if (s?.retiradoAt) {
-      show({ kind: 'warn', title: 'Ya estaba escaneada', who: o.cliente, detail: `${code} · ${EST[o.estado]} ${fT(s.retiradoAt)}`, actions: [{ label: 'Ver pedido', fn: () => setDetalle(o.id) }] });
+      show({ kind: 'warn', title: 'Ya estaba escaneada', who: o.cliente, detail: `${code} · ${EST[o.estado]} ${fT(s.retiradoAt)}${s.retiradoPor ? ' por ' + s.retiradoPor : ''}`, actions: [{ label: 'Ver pedido', fn: () => setDetalle(o.id) }] });
       return;
     }
     await escanearCargada(o, code);
@@ -122,12 +167,33 @@ export default function Deposito() {
     unirEtiqueta(o, code);
   };
 
-  const pendientes = useMemo(() => {
+  // ---- Lo que falta salir ----
+  const todosPend = useMemo(() => lista.filter(porSalir), [lista]);
+  const urgentes = useMemo(() => todosPend.filter(urgente), [todosPend, dia]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tablero = useMemo(() => {
     const k = key(q);
-    return lista
-      .filter((o) => porSalir(o) && (!k || key(o.cliente).includes(k)))
-      .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.creado_at.localeCompare(b.creado_at));
-  }, [lista, q]);
+    const l = todosPend
+      .filter((o) => (!tr || grupo(o) === tr) && (!k || key(o.cliente).includes(k)))
+      .sort((a, b) => (Number(urgente(b)) - Number(urgente(a)))
+        || (a.ml_limite_despacho || '9').localeCompare(b.ml_limite_despacho || '9')
+        || a.fecha.localeCompare(b.fecha) || a.creado_at.localeCompare(b.creado_at));
+    return { pend: l.filter((o) => etapa(o) === 'pend'), prep: l.filter((o) => etapa(o) === 'prep'), listo: l.filter((o) => etapa(o) === 'listo') };
+  }, [todosPend, q, tr, dia]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chips = useMemo(() => GRUPOS.map(([g, nombre]) => ({ g, nombre, n: todosPend.filter((o) => grupo(o) === g).length })).filter((c) => c.n), [todosPend]);
+
+  // ---- Retiro de hoy ----
+  const retiro = new Date(ms); retiro.setHours(HORA_RETIRO, 0, 0, 0);
+  const faltaMin = Math.round((retiro.getTime() - ms) / 60_000);
+  const cuenta = faltaMin <= 0 ? 'El retiro de hoy ya pasó' : `Faltan ${faltaMin >= 60 ? Math.floor(faltaMin / 60) + ' h ' : ''}${faltaMin % 60} min`;
+  const transportes = useMemo(() => ([
+    ['Andreani', (o: Orden) => esAndreani(o.envio)],
+    ['Mercado Envíos (colecta)', (o: Orden) => grupo(o) === 'me'],
+    ['Flex', (o: Orden) => grupo(o) === 'flex'],
+  ] as [string, (o: Orden) => boolean][]).map(([nombre, es]) => {
+    const p = todosPend.filter(es);
+    const listos = p.filter((o) => o.estado === 'preparado');
+    return { nombre, pedidos: p.length, faltan: p.length - listos.length, bultos: sumaBultos(p), listos: sumaBultos(listos), urg: p.filter(urgente).length };
+  }).filter((t) => t.pedidos), [todosPend, dia]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Lo que sale: enviados ----
   const diaEnvio = (o: Orden) => (o.despachado_at ? ymd(new Date(o.despachado_at)) : '');
@@ -138,9 +204,9 @@ export default function Deposito() {
     if (per === 7) return d >= daysAgo(6);
     return d === hoy();
   };
-  const todosPend = useMemo(() => lista.filter(porSalir), [lista]);
   const enviadosHoy = useMemo(() => lista.filter((o) => o.estado === 'despachado' && diaEnvio(o) === dia), [lista, dia]); // eslint-disable-line react-hooks/exhaustive-deps
   const incompletos = useMemo(() => lista.filter((o) => incompleto(o) && diaEnvio(o) >= daysAgo(6)), [lista, dia]); // eslint-disable-line react-hooks/exhaustive-deps
+  const faltanEtq = incompletos.reduce((s, o) => { const l = lectura(o); return s + l.total - l.leidas; }, 0);
   const enviados = useMemo(() => {
     const k = key(eq);
     return lista
@@ -149,15 +215,24 @@ export default function Deposito() {
       .sort((a, b) => (Number(incompleto(b)) - Number(incompleto(a))) || (b.despachado_at || '').localeCompare(a.despachado_at || ''));
   }, [lista, per, eq, dia]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Últimos escaneos de hoy (y lo que se marcó enviado sin etiqueta) */
+  const feed = useMemo(() => lista.flatMap((o) => {
+    const segs = Object.entries(o.segs || {}).filter(([, s]) => isToday(s.retiradoAt))
+      .map(([c, s]) => ({ id: o.id + c, oid: o.id, cliente: o.cliente, codigo: c, at: s.retiradoAt!, por: s.retiradoPor || '', inc: incompleto(o) }));
+    if (!segs.length && o.estado === 'despachado' && isToday(o.despachado_at))
+      return [{ id: o.id, oid: o.id, cliente: o.cliente, codigo: o.envio, at: o.despachado_at!, por: o.despachado_por || '', inc: false }];
+    return segs;
+  }).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8), [lista, dia]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const nombrePer = per === -1 ? 'ayer' : per === 7 ? 'últimos 7 días' : 'hoy';
   const copiarLista = async () => {
     const rows = [...enviados].sort((a, b) => (a.despachado_at || '').localeCompare(b.despachado_at || ''));
     const txt = [
       `ENVIADOS ${nombrePer.toUpperCase()} – ${fDate(hoy())} – ${plural(rows.length, 'pedido', 'pedidos')}, ${plural(sumaBultos(rows), 'bulto', 'bultos')}`,
-      'HORA\tCLIENTE\tBULTOS\tETIQUETAS ESCANEADAS\tSEGUIMIENTO\tENVÍO\tESCANEÓ',
+      'HORA\tCLIENTE\tBULTOS\tETIQUETAS ESCANEADAS\tSEGUIMIENTO\tENVÍO\tPREPARÓ\tESCANEÓ',
       ...rows.map((o) => {
         const { leidas, total } = lectura(o);
-        return [fT(o.despachado_at), o.cliente, o.bultos, total ? `${leidas} de ${total}` : '-', segsDe(o).join(' / '), o.envio, o.despachado_por || ''].join('\t');
+        return [fT(o.despachado_at), o.cliente, o.bultos, total ? `${leidas} de ${total}` : '-', segsDe(o).join(' / '), o.envio, o.preparado_por || '', o.despachado_por || ''].join('\t');
       }),
     ].join('\n');
     setCmsg((await copiar(txt)) ? '✓ Lista copiada. Pegala en Excel o WhatsApp.' : 'No se pudo copiar.');
@@ -171,41 +246,132 @@ export default function Deposito() {
       .slice(0, 40);
   }, [lista, pq]);
 
+  const tarjeta = (o: Orden) => {
+    const et = etapa(o);
+    const andreani = esAndreani(o.envio);
+    const { leidas, total } = lectura(o);
+    const quien = et === 'prep' ? `Preparando: ${o.preparando_por || '—'} ${hm(o.preparando_at)}`
+      : et === 'listo' ? `Armado por ${o.preparado_por || '—'} ${hm(o.preparado_at)}` : '';
+    return (
+      <article key={o.id} className={`tj ${urgente(o) ? 'urg' : ''}`}>
+        <div className="h">
+          <div className="cl">{o.cliente}<small>{o.vendedora} · cargado {fT(o.creado_at)}</small></div>
+          <div className="bx"><b>{o.bultos}</b>{o.bultos === 1 ? 'bulto' : 'bultos'}</div>
+        </div>
+        <div className="tags">
+          <span className={`tg ${grupo(o)}`}>{o.envio}</span>
+          <LimiteMl o={o} />
+          {quien && <span className="tg quien">{quien}</span>}
+        </div>
+        <Items o={o} />
+        {o.notas && <div className="nt">{o.notas}</div>}
+        {et === 'listo' && andreani && (
+          <div>
+            <div className="et"><span>{esBigger(o) ? 'Bigger: una sola etiqueta' : 'Etiquetas escaneadas'}</span><span>{total ? `${leidas} de ${total}` : 'sin etiqueta cargada'}</span></div>
+            <div className="barra ch"><i style={{ width: total ? `${Math.round((leidas / total) * 100)}%` : '0%' }} /></div>
+          </div>
+        )}
+        <div className="acts">
+          {et !== 'pend' && <button type="button" onClick={() => mover(o, et === 'listo' ? 'prep' : 'pend')} aria-label="Volver al paso anterior">← Volver</button>}
+          {et === 'pend' && <button type="button" className="go emp" onClick={() => mover(o, 'prep')}>Empezar a preparar</button>}
+          {et === 'prep' && <button type="button" className="go fin" onClick={() => mover(o, 'listo')}>Terminé: está armado</button>}
+          {et === 'listo' && (andreani
+            ? <span className="hint">{esBigger(o) ? 'Escaneá UNA sola etiqueta' : 'Escaneá la etiqueta'} ↑</span>
+            : <button type="button" className="go env" onClick={() => marcarEnviado(o)}>Marcar enviado / entregado</button>)}
+          <button type="button" onClick={() => setDetalle(o.id)}>Ver</button>
+        </div>
+      </article>
+    );
+  };
+
+  const columna = (k: Etapa, titulo: string, l: Orden[]) => (
+    <div className={`col ${k}`}>
+      <div className="hd"><h3>{titulo}</h3><span className="c">{l.length}</span></div>
+      {l.length ? l.map(tarjeta) : <div className="vacia">Nada por acá</div>}
+    </div>
+  );
+
   return (
     <section onClick={(e) => { if (!(e.target as HTMLElement).closest('input,button,a,select,textarea,tr')) foco(); }}>
-      <form className="scan dep" onSubmit={escanear} autoComplete="off">
-        <label htmlFor="sd"><b>Escaneá la etiqueta Andreani</b> <span className="sub">· encuentra el pedido y lo marca enviado a Andreani</span></label>
-        <input id="sd" ref={inRef} className="mono" value={val} onChange={(e) => setVal(e.target.value)} placeholder="Esperando escaneo…" autoFocus />
+      <div className="dtop">
+        <form className="scan dep" onSubmit={escanear} autoComplete="off">
+          <label htmlFor="sd"><b>Escaneá la etiqueta</b> <span className="sub">· encuentra el pedido y lo marca enviado</span></label>
+          <input id="sd" ref={inRef} className="mono" value={val} onChange={(e) => setVal(e.target.value)} placeholder="Esperando escaneo…" autoFocus />
+        </form>
         <Resultado res={res} n={n} onAction={foco} />
-      </form>
+      </div>
 
-      {/* Resumen: lo que entra y lo que sale */}
-      <div className="row" style={{ gap: 10, flexWrap: 'wrap', margin: '14px 0' }}>
-        <button type="button" style={{ ...box, textAlign: 'left' }} onClick={() => setTab('pend')}>
-          <div className="sub" style={{ margin: 0 }}>POR PREPARAR</div>
-          <b style={{ fontSize: 22 }}>{plural(todosPend.length, 'pedido', 'pedidos')}</b>
-          <div>{plural(sumaBultos(todosPend), 'bulto', 'bultos')}</div>
+      <div className="kpis">
+        <button type="button" className="kpi" onClick={() => setTab('tablero')}>
+          <span className="k">POR PREPARAR</span><span className="n">{todosPend.length}</span>
+          <span className="s">{plural(todosPend.length, 'pedido', 'pedidos')} · {plural(sumaBultos(todosPend), 'bulto', 'bultos')}</span>
         </button>
-        <button type="button" style={{ ...box, textAlign: 'left' }} onClick={() => { setTab('env'); setPer(0); }}>
-          <div className="sub" style={{ margin: 0 }}>ENVIADOS HOY</div>
-          <b style={{ fontSize: 22 }}>{plural(enviadosHoy.length, 'pedido', 'pedidos')}</b>
-          <div>{plural(sumaBultos(enviadosHoy), 'bulto', 'bultos')}</div>
+        <button type="button" className={`kpi ${urgentes.length ? 'bad' : ''}`} onClick={() => { setTab('tablero'); setTr(''); }}>
+          <span className="k">URGENTES</span><span className="n">{urgentes.length}</span>
+          <span className="s">{urgentes.length ? `plazo de ML: salen hoy a las ${HORA_RETIRO}:00` : 'nada con plazo hoy'}</span>
         </button>
-        <button type="button" style={{ ...box, textAlign: 'left', ...(incompletos.length ? { borderColor: 'var(--dep, orange)', background: 'color-mix(in srgb, var(--dep, orange) 15%, transparent)' } : {}) }}
-          onClick={() => { setTab('env'); setPer(7); }}>
-          <div className="sub" style={{ margin: 0 }}>INCOMPLETOS (7 días)</div>
-          <b style={{ fontSize: 22 }}>{plural(incompletos.length, 'pedido', 'pedidos')}</b>
-          <div>{incompletos.length ? `faltan escanear ${plural(incompletos.reduce((s, o) => { const l = lectura(o); return s + l.total - l.leidas; }, 0), 'etiqueta', 'etiquetas')}` : 'todo completo'}</div>
+        <button type="button" className="kpi okn" onClick={() => { setTab('env'); setPer(0); }}>
+          <span className="k">ENVIADOS HOY</span><span className="n">{enviadosHoy.length}</span>
+          <span className="s">{plural(enviadosHoy.length, 'pedido', 'pedidos')} · {plural(sumaBultos(enviadosHoy), 'bulto', 'bultos')}</span>
+        </button>
+        <button type="button" className={`kpi ${incompletos.length ? 'warn' : ''}`} onClick={() => { setTab('env'); setPer(7); }}>
+          <span className="k">INCOMPLETOS (7 días)</span><span className="n">{incompletos.length}</span>
+          <span className="s">{incompletos.length ? `faltan escanear ${plural(faltanEtq, 'etiqueta', 'etiquetas')}` : 'todo completo'}</span>
         </button>
       </div>
 
-      <div className="chips" style={{ marginBottom: 10 }}>
-        <button type="button" className={tab === 'pend' ? 'on' : ''} onClick={() => setTab('pend')}>Pendientes ({todosPend.length})</button>
+      <div className="card">
+        <div className="row" style={{ alignItems: 'baseline' }}>
+          <h2 style={{ margin: 0 }}>Retiro de hoy · {HORA_RETIRO}:00</h2>
+          <b style={{ color: faltaMin > 0 && faltaMin <= 60 ? 'var(--bad)' : 'var(--depI)' }}>{cuenta}</b>
+        </div>
+        {transportes.length ? (
+          <div className="retiro">
+            {transportes.map((t) => (
+              <div key={t.nombre}>
+                <b>{t.nombre}</b>
+                <div className={`barra ${t.faltan ? '' : 'lleno'}`}><i style={{ width: `${t.bultos ? Math.round((t.listos / t.bultos) * 100) : 0}%` }} /></div>
+                <div className="sub small">
+                  {t.listos} de {plural(t.bultos, 'bulto', 'bultos')} listos{t.faltan ? ` · faltan ${plural(t.faltan, 'pedido', 'pedidos')}` : ' ✓'}{t.urg ? ` · ${t.urg} urgente${t.urg === 1 ? '' : 's'}` : ''}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : <p className="sub" style={{ margin: '8px 0 0' }}>No queda nada por despachar para el retiro ✓</p>}
+      </div>
+
+      <div className="chips" style={{ margin: '16px 0 0' }}>
+        <button type="button" className={tab === 'tablero' ? 'on' : ''} onClick={() => setTab('tablero')}>Tablero ({todosPend.length})</button>
         <button type="button" className={tab === 'env' ? 'on' : ''} onClick={() => setTab('env')}>Enviados</button>
       </div>
 
+      {tab === 'tablero' && (
+        <div className="card" style={{ marginTop: 10 }}>
+          <div className="row">
+            <h2 style={{ margin: 0 }}>Tablero de trabajo</h2><span className="sp" />
+            <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar cliente…" aria-label="Buscar cliente" />
+          </div>
+          <p className="sub" style={{ margin: '4px 0 10px' }}>Empezar → armado → escanear. Lo urgente de Mercado Libre va arriba; después, del más viejo al más nuevo.</p>
+          {chips.length > 1 && (
+            <div className="chips">
+              <button type="button" className={tr === '' ? 'on' : ''} onClick={() => setTr('')}>Todos ({todosPend.length})</button>
+              {chips.map((c) => (
+                <button key={c.g} type="button" className={tr === c.g ? 'on' : ''} onClick={() => setTr(c.g)}>
+                  <span className="dot" style={{ background: COLOR[c.g], marginRight: 6 }} />{c.nombre} ({c.n})
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="tablero">
+            {columna('pend', 'Por preparar', tablero.pend)}
+            {columna('prep', 'En preparación', tablero.prep)}
+            {columna('listo', 'Listo para despachar', tablero.listo)}
+          </div>
+        </div>
+      )}
+
       {tab === 'env' && (
-        <div className="card">
+        <div className="card" style={{ marginTop: 10 }}>
           <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
             <h2>Enviados {nombrePer}</h2><span className="sp" />
             <div className="chips">
@@ -213,13 +379,13 @@ export default function Deposito() {
                 <button key={d} type="button" className={per === d ? 'on' : ''} onClick={() => setPer(d as number)}>{l}</button>
               ))}
             </div>
-            <input className="search" type="search" value={eq} onChange={(e) => setEq(e.target.value)} placeholder="Buscar cliente o seguimiento…" />
+            <input className="search" type="search" value={eq} onChange={(e) => setEq(e.target.value)} placeholder="Buscar cliente o seguimiento…" aria-label="Buscar cliente o seguimiento" />
             <button type="button" onClick={copiarLista} disabled={!enviados.length}>Copiar lista</button>
           </div>
           <p className="sub">{cmsg || `${plural(enviados.length, 'pedido', 'pedidos')} · ${plural(sumaBultos(enviados), 'bulto', 'bultos')}. Los incompletos aparecen primero, en naranja.`}</p>
           {enviados.length ? (
             <table className="stack">
-              <thead><tr><th>Hora</th><th>Cliente</th><th>Bultos</th><th>Etiquetas</th><th>Seguimiento</th><th>Escaneó</th></tr></thead>
+              <thead><tr><th>Hora</th><th>Cliente</th><th>Bultos</th><th>Etiquetas</th><th>Seguimiento</th><th>Preparó / escaneó</th></tr></thead>
               <tbody>
                 {enviados.map((o) => {
                   const { leidas, total } = lectura(o);
@@ -236,7 +402,7 @@ export default function Deposito() {
                           return <div key={c} style={falta ? { fontWeight: 700 } : undefined}>{c}{falta ? ' ← falta' : ''}</div>;
                         })}
                       </td>
-                      <td data-l="Escaneó">{o.despachado_por || ''}</td>
+                      <td data-l="Preparó / escaneó">{[o.preparado_por, o.despachado_por].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ')}</td>
                     </tr>
                   );
                 })}
@@ -246,24 +412,35 @@ export default function Deposito() {
         </div>
       )}
 
-      {tab === 'pend' && <div className="card">
-        <div className="row">
-          <h2>Por preparar</h2><span className="sp" />
-          <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar cliente…" />
+      <div className="dbot">
+        <div className="card">
+          <h2>Últimos escaneos</h2>
+          {feed.length ? feed.map((f) => (
+            <div key={f.id} className="feed">
+              <span className={`dot ${f.inc ? 'inc' : ''}`} />
+              <button type="button" onClick={() => setDetalle(f.oid)} style={{ flex: 1, textAlign: 'left', border: 0, background: 'none', padding: 0, minHeight: 0 }}>
+                <b>{f.cliente}</b><div className="mono small sub" style={{ margin: 0 }}>{f.codigo}</div>
+              </button>
+              <span className="sub small" style={{ whiteSpace: 'nowrap' }}>{hm(f.at)}{f.por ? ' · ' + f.por : ''}</span>
+            </div>
+          )) : <div className="empty">Todavía no se escaneó nada hoy.</div>}
         </div>
-        <p className="sub">Del más viejo al más nuevo. Preparalo, pegá la etiqueta y escaneala.</p>
-        {pendientes.length ? (
-          <div className="cards">
-            {pendientes.map((o) => (
-              <PedidoCard key={o.id} o={o}>
-                {esAndreani(o.envio)
-                  ? <span className="sub" style={{ margin: 0 }}>{esBigger(o) ? 'BIGGER · escaneá UNA sola etiqueta' : 'Escaneá su etiqueta'} para marcarlo enviado{segsDe(o).length ? '' : ' · sin seguimiento cargado'}</span>
-                  : <button className="pri" type="button" onClick={() => marcarEnviado(o)}>Marcar enviado / entregado</button>}
-              </PedidoCard>
-            ))}
+        {incompletos.length > 0 && (
+          <div className="card inc">
+            <h2>Incompletos</h2>
+            <p className="sub" style={{ margin: '0 0 8px' }}>Salieron con bultos sin escanear. Escaneá lo que falta.</p>
+            {incompletos.map((o) => {
+              const { leidas, total } = lectura(o);
+              return (
+                <div key={o.id} className="feed">
+                  <button type="button" onClick={() => setDetalle(o.id)} style={{ flex: 1, textAlign: 'left', border: 0, background: 'none', padding: 0, minHeight: 0 }}><b>{o.cliente}</b></button>
+                  <span>{leidas} de {total} · falta{total - leidas === 1 ? '' : 'n'} {total - leidas}</span>
+                </div>
+              );
+            })}
           </div>
-        ) : <div className="empty">No hay pedidos por preparar.</div>}
-      </div>}
+        )}
+      </div>
 
       <Modal open={!!pick} onClose={() => { setPick(null); show({ kind: 'warn', title: 'Cancelado', detail: 'La etiqueta no se asignó.' }); }}>
         <h3>¿De qué pedido es esta etiqueta?</h3>

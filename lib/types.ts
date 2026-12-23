@@ -23,6 +23,8 @@ export type Orden = {
   tests: Record<string, Test>;
   creado_at: string;
   creado_por: string | null;
+  preparando_at?: string | null; // alguien de depósito empezó a armarlo
+  preparando_por?: string | null;
   preparado_at: string | null;
   preparado_por: string | null;
   despachado_at: string | null;

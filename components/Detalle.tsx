@@ -24,6 +24,7 @@ export default function Detalle({ irA, soloVer = false }: { irA: (v: string) => 
         {paso(true, 'Cargado por logística', o.creado_at, o.creado_por)}
         {paso(!!o.pagado_at, 'Pagado', o.pagado_at ?? null, o.pagado_por ?? null)}
         {paso(!!o.impreso_at, 'Impreso', o.impreso_at ?? null, o.impreso_por ?? null)}
+        {paso(!!o.preparando_at || o.estado !== 'pendiente', 'Empezó a prepararlo', o.preparando_at ?? null, o.preparando_por ?? null)}
         {paso(o.estado !== 'pendiente', 'Preparado en depósito', o.preparado_at, o.preparado_por)}
         {paso(o.estado === 'despachado', esAndreani(o.envio) ? 'Enviado a Andreani' : 'Entregado', o.despachado_at, o.despachado_por)}
         {segsDe(o).length > 0 && paso(!!o.seg_pasado_at, 'Seguimiento pasado al cliente', o.seg_pasado_at ?? null, o.seg_pasado_por ?? null)}
@@ -47,7 +48,7 @@ export default function Detalle({ irA, soloVer = false }: { irA: (v: string) => 
         )}
         {!soloVer && o.estado !== 'pendiente' && (
           <button type="button" onClick={async () => {
-            await actualizar(o.id, { estado: 'pendiente', preparado_at: null, preparado_por: null, despachado_at: null, despachado_por: null });
+            await actualizar(o.id, { estado: 'pendiente', preparando_at: null, preparando_por: null, preparado_at: null, preparado_por: null, despachado_at: null, despachado_por: null });
           }}>Volver a “por preparar”</button>
         )}
         {!soloVer && <button type="button" className="dan" onClick={() => confirmar(`¿Borrar el pedido de ${o.cliente}? No se puede recuperar.`, async () => { await borrar(o.id); cerrar(); })}>Borrar pedido</button>}
