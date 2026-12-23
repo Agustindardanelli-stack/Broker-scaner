@@ -106,10 +106,10 @@ function tonos(seq: [number, number][], tipo: OscillatorType = 'sine', vol = 0.1
     }
   } catch {}
 }
-/** Entró un pedido nuevo: dos tonos que suben */
-export const sonarNuevo = () => tonos([[880, 0.16], [1320, 0.28]]);
-/** Se viene el retiro y faltan pedidos: tres pitidos fuertes */
-export const sonarAlarma = () => tonos([[660, 0.22], [660, 0.22], [990, 0.4]], 'square', 0.12);
+/** Entró un pedido nuevo: dos tonos que suben, dos veces (fuerte: se tiene que oír en el galpón) */
+export const sonarNuevo = () => tonos([[1320, 0.18], [1980, 0.32], [1320, 0.18], [1980, 0.45]], 'triangle', 0.9);
+/** Se viene el retiro y faltan pedidos: tres pitidos fuertes, dos veces */
+export const sonarAlarma = () => tonos([[1760, 0.25], [1760, 0.25], [2350, 0.5], [1760, 0.25], [1760, 0.25], [2350, 0.6]], 'square', 0.45);
 
 export async function copiar(txt: string) {
   try {
