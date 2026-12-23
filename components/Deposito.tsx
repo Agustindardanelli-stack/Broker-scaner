@@ -314,20 +314,14 @@ export default function Deposito() {
           <small>{detalle}</small>
         </button>
         <div className="tags">
-          <span className={`tg ${grupo(o)}`}>{o.envio}</span>
+          {!andreani && <span className={`tg ${grupo(o)}`}>{o.envio}</span>}
           {!enviado && <LimiteMl o={o} />}
           {quien && <span className={`tg ${enviado ? 'ok' : 'quien'}`}>{enviado ? '✓ ' : ''}{quien}</span>}
           {andreani && total > 0 && (enviado ? inc : leidas > 0) && <span className={inc ? 'tb pend' : 'tg ok'} title={segsDe(o).join(' · ')}>{leidas}/{total} etiq.</span>}
         </div>
         <div className="acts">
-          {!enviado && (<>
-            {et === 'pend'
-              ? <button type="button" className="go emp" onClick={() => mover(o, 'prep')}>Empezar</button>
-              : <button type="button" onClick={() => mover(o, 'pend')} title="Saca el nombre de quien lo está preparando">Dejar</button>}
-            {andreani
-              ? <span className="hint" title={esBigger(o) ? 'Escaneá UNA sola etiqueta' : 'Escaneá la etiqueta'}>{esBigger(o) ? 'Escaneá 1 etiq.' : 'Escaneá'} ↑</span>
-              : <button type="button" className="go env" onClick={() => marcarEnviado(o)} title="Marcar enviado / entregado">Enviado</button>}
-          </>)}
+          {/* Andreani sale escaneando la etiqueta; los demás transportes no tienen etiqueta y se marcan acá */}
+          {!enviado && !andreani && <button type="button" className="go env" onClick={() => marcarEnviado(o)} title="Marcar enviado / entregado">Enviado</button>}
           <button type="button" className={abierto ? 'on' : ''} onClick={() => verItems(o.id)} aria-expanded={abierto}>{abierto ? 'Cerrar' : 'Ver'}</button>
         </div>
         {abierto && (
