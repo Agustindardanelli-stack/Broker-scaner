@@ -89,28 +89,27 @@ export function beep(ok: boolean) {
   } catch {}
 }
 
-/** Secuencia de tonos [frecuencia Hz, duración s]. Los navegadores solo suenan después de que alguien tocó la página. */
-function tonos(seq: [number, number][], tipo: OscillatorType = 'sine', vol = 0.16) {
+/** Entró un pedido nuevo: sirena que sube y baja, unos 3 segundos (fuerte: se tiene que oír en el galpón) */
+export function sonarNuevo() {
   try {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     actx = actx || new AC();
     if (actx.state === 'suspended') actx.resume();
-    let t = actx.currentTime;
-    for (const [f, d] of seq) {
-      const o = actx.createOscillator(), g = actx.createGain();
-      o.connect(g); g.connect(actx.destination);
-      o.type = tipo; o.frequency.value = f;
-      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
-      o.start(t); o.stop(t + d);
-      t += d + 0.04;
+    const t = actx.currentTime, vueltas = 4, d = 0.75;
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.connect(g); g.connect(actx.destination);
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(700, t);
+    for (let i = 0; i < vueltas; i++) {
+      o.frequency.linearRampToValueAtTime(1700, t + i * d + d / 2);
+      o.frequency.linearRampToValueAtTime(700, t + (i + 1) * d);
     }
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.exponentialRampToValueAtTime(0.4, t + 0.05);
+    g.gain.setValueAtTime(0.4, t + vueltas * d - 0.1);
+    g.gain.exponentialRampToValueAtTime(0.001, t + vueltas * d);
+    o.start(t); o.stop(t + vueltas * d + 0.05);
   } catch {}
-}
-/** Entró un pedido nuevo: despertador digital, 4 pitidos rápidos × 2 (fuerte: se tiene que oír en el galpón) */
-export function sonarNuevo() {
-  const bip: [number, number] = [2000, 0.09];
-  tonos([bip, bip, bip, bip], 'square', 0.5);
-  setTimeout(() => tonos([bip, bip, bip, bip], 'square', 0.5), 700);
 }
 
 export async function copiar(txt: string) {
