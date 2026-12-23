@@ -2,14 +2,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useStore } from '@/lib/store';
 import type { Orden } from '@/lib/types';
-import { EST, ahora, copiar, daysAgo, esAndreani, esBigger, fDate, fT, hoy, isToday, key, norm, plural, segsDe, sonarAlarma, sonarNuevo, ymd } from '@/lib/utils';
+import { EST, ahora, copiar, daysAgo, esAndreani, esBigger, fDate, fT, hoy, isToday, key, norm, plural, segsDe, sonarNuevo, ymd } from '@/lib/utils';
 import { Items, LimiteMl, Modal, Resultado, useResultado } from './ui';
 
 /** Hora en que pasan a retirar (Andreani, colecta de Mercado Envíos y Flex) */
 const HORA_RETIRO = 17;
-/** Cuántos minutos antes del retiro empieza la alarma si quedan pedidos sin armar, y cada cuánto vuelve a sonar */
-const AVISO_ANTES_MIN = 60;
-const AVISO_CADA_MIN = 15;
 
 type Aviso = { id: string; cliente: string; detalle: string };
 /** Notificación de la compu, solo si la pestaña no está a la vista y dieron permiso */
@@ -241,18 +238,6 @@ export default function Deposito() {
     return () => clearTimeout(t);
   }, [avisos]);
 
-  const sinArmar = useMemo(() => todosPend.filter((o) => etapa(o) !== 'listo' && (esAndreani(o.envio) || grupo(o) === 'me' || grupo(o) === 'flex')), [todosPend]);
-  const enAlarma = faltaMin > 0 && faltaMin <= AVISO_ANTES_MIN && sinArmar.length > 0;
-  const ultimaAlarma = useRef('');
-  useEffect(() => {
-    if (!enAlarma) return;
-    const tanda = `${dia}-${Math.floor((AVISO_ANTES_MIN - faltaMin) / AVISO_CADA_MIN)}`; // una por cada tramo de 15 min
-    if (ultimaAlarma.current === tanda) return;
-    ultimaAlarma.current = tanda;
-    if (sonidoRef.current) sonarAlarma();
-    notificar(`Retiro de las ${HORA_RETIRO}:00`, `Faltan ${faltaMin} min y hay ${plural(sinArmar.length, 'pedido', 'pedidos')} sin armar`);
-  }, [enAlarma, faltaMin, dia, sinArmar.length]);
-
   // ---- Lo que sale: enviados ----
   const diaEnvio = (o: Orden) => (o.despachado_at ? ymd(new Date(o.despachado_at)) : '');
   const enPeriodo = (o: Orden) => {
@@ -353,19 +338,12 @@ export default function Deposito() {
     <section onClick={(e) => { if (!(e.target as HTMLElement).closest('input,button,a,select,textarea,tr')) foco(); }}>
       <div className="row" style={{ marginTop: 12 }}>
         <span className="sp" />
-        <button type="button" className="ghost" onClick={() => sonarAlarma()} title={`Suena igual que la alarma de antes del retiro de las ${HORA_RETIRO}:00`}>🔊 Probar sirena</button>
         <button type="button" className="ghost" onClick={() => sonarNuevo()} title="Suena igual que cuando entra un pedido nuevo">🔊 Probar aviso</button>
         <button type="button" className={`ghost ${sonido ? '' : 'dan'}`} onClick={cambiarSonido} aria-pressed={sonido}>
           {sonido ? '🔔 Avisos con sonido' : '🔕 Avisos en silencio'}
         </button>
       </div>
 
-      {enAlarma && (
-        <div className="aviso alarma" role="alert">
-          <b>⏰ Faltan {faltaMin} min para el retiro de las {HORA_RETIRO}:00</b>
-          <span>{plural(sinArmar.length, 'pedido sin armar', 'pedidos sin armar')} ({plural(sumaBultos(sinArmar), 'bulto', 'bultos')}): {sinArmar.slice(0, 4).map((o) => o.cliente).join(', ')}{sinArmar.length > 4 ? '…' : ''}</span>
-        </div>
-      )}
       {avisos.length > 0 && (
         <div className="aviso nuevo" role="status">
           <div style={{ flex: 1 }}>

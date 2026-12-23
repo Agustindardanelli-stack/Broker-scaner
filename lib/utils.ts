@@ -112,28 +112,6 @@ export function sonarNuevo() {
   tonos([bip, bip, bip, bip], 'square', 0.5);
   setTimeout(() => tonos([bip, bip, bip, bip], 'square', 0.5), 700);
 }
-/** Se viene el retiro y faltan pedidos: sirena que sube y baja, unos 3 segundos */
-export function sonarAlarma() {
-  try {
-    const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    actx = actx || new AC();
-    if (actx.state === 'suspended') actx.resume();
-    const t = actx.currentTime, vueltas = 4, d = 0.75;
-    const o = actx.createOscillator(), g = actx.createGain();
-    o.connect(g); g.connect(actx.destination);
-    o.type = 'sawtooth';
-    o.frequency.setValueAtTime(700, t);
-    for (let i = 0; i < vueltas; i++) {
-      o.frequency.linearRampToValueAtTime(1700, t + i * d + d / 2);
-      o.frequency.linearRampToValueAtTime(700, t + (i + 1) * d);
-    }
-    g.gain.setValueAtTime(0.001, t);
-    g.gain.exponentialRampToValueAtTime(0.4, t + 0.05);
-    g.gain.setValueAtTime(0.4, t + vueltas * d - 0.1);
-    g.gain.exponentialRampToValueAtTime(0.001, t + vueltas * d);
-    o.start(t); o.stop(t + vueltas * d + 0.05);
-  } catch {}
-}
 
 export async function copiar(txt: string) {
   try {
