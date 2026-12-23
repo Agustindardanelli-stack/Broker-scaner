@@ -353,6 +353,8 @@ export default function Deposito() {
     <section onClick={(e) => { if (!(e.target as HTMLElement).closest('input,button,a,select,textarea,tr')) foco(); }}>
       <div className="row" style={{ marginTop: 12 }}>
         <span className="sp" />
+        <button type="button" className="ghost" onClick={() => sonarAlarma()} title={`Suena igual que la alarma de antes del retiro de las ${HORA_RETIRO}:00`}>🔊 Probar sirena</button>
+        <button type="button" className="ghost" onClick={() => sonarNuevo()} title="Suena igual que cuando entra un pedido nuevo">🔊 Probar aviso</button>
         <button type="button" className={`ghost ${sonido ? '' : 'dan'}`} onClick={cambiarSonido} aria-pressed={sonido}>
           {sonido ? '🔔 Avisos con sonido' : '🔕 Avisos en silencio'}
         </button>
