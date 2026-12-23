@@ -41,17 +41,18 @@ h1 small { display: block; font-size: 15px; font-weight: 500; color: var(--mut);
 .op { display: flex; gap: 8px; align-items: center; color: var(--mut); font-size: 14px; flex-wrap: wrap; }
 .op input { width: 150px; min-height: 40px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); padding: 0 10px; font-size: 16px; }
 .conn { font-size: 13px; color: var(--mut); }
-.belt { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 14px 0 6px; }
+.belt { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 14px 0 6px; }
 .st { display: block; text-decoration: none; color: var(--ink); background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 12px 14px; position: relative; }
 .st .k { font-size: 13px; font-weight: 700; color: var(--mut); display: flex; align-items: center; gap: 8px; }
 .st .k i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
 .st .n { display: block; font-size: clamp(26px, 4vw, 38px); font-weight: 800; line-height: 1.1; }
 .st .s { display: block; font-size: 14px; color: var(--mut); }
-.st[data-v=logistica] i { background: var(--log); } .st[data-v=deposito] i { background: var(--dep); } .st[data-v=retiro] i { background: var(--ret); } .st[data-v=panel] i { background: var(--ink); }
+.st[data-v=logistica] i { background: var(--log); } .st[data-v=deposito] i { background: var(--dep); } .st[data-v=retiro] i { background: var(--ret); } .st[data-v=panel] i { background: var(--ink); } .st[data-v=vendedoras] i { background: #e0559a; }
 .st.on[data-v=logistica] { border-color: var(--log); background: color-mix(in srgb, var(--log) 12%, var(--card)); }
 .st.on[data-v=deposito] { border-color: var(--dep); background: color-mix(in srgb, var(--dep) 15%, var(--card)); }
 .st.on[data-v=retiro] { border-color: var(--ret); background: color-mix(in srgb, var(--ret) 12%, var(--card)); }
 .st.on[data-v=panel] { border-color: var(--ink); }
+.st.on[data-v=vendedoras] { border-color: #e0559a; background: color-mix(in srgb, #e0559a 12%, var(--card)); }
 .st:nth-child(-n+2)::after { content: "→"; position: absolute; right: -12px; top: 50%; transform: translateY(-50%); font-weight: 800; color: var(--mut); z-index: 1; background: var(--bg); border-radius: 50%; width: 16px; text-align: center; font-size: 14px; }
 @media (max-width: 720px) { .belt { grid-template-columns: repeat(2, minmax(0, 1fr)); } .st::after { display: none; } }
 

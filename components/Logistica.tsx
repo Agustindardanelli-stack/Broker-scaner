@@ -3,17 +3,11 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEven
 import { useStore } from '@/lib/store';
 import type { Orden, Seg } from '@/lib/types';
 import BotonImprimir, { imprimirPedidos } from './Botonimprimir';
-import { BIGGER, ahora, beep, copiar, daysAgo, fDate, fT, hoy, isToday, ymd, norm, plural, segsDe, up } from '@/lib/utils';
+import { BIGGER, ahora, beep, daysAgo, fT, hoy, isToday, ymd, norm, plural, segsDe, up } from '@/lib/utils';
 import { PedidoCard } from './ui';
 import MercadoLibre from './MercadoLibre';
 
 const VENDEDORAS = ['MAGA', 'ML FLEX', 'ML', 'TN', 'TANIA'];
-
-/** Tabla de envíos por vendedora: nombre que se muestra y cómo se reconoce en "Vendedora / canal" */
-const TABLA_VEND = [
-  { nombre: 'TANIA', es: (v: string) => up(v).startsWith('TANIA') },
-  { nombre: 'MAGALI', es: (v: string) => up(v).startsWith('MAGA') },
-];
 
 /** "$ 12.500,50" → 12500.5 (vacío → null) */
 const leerMonto = (s: string): number | null => {
@@ -22,9 +16,6 @@ const leerMonto = (s: string): number | null => {
   const n = parseFloat(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/\.(?=\d{3}(\D|$))/g, ''));
   return Number.isFinite(n) ? n : null;
 };
-const verMonto = (n?: number | null) => (n == null ? '' : '$ ' + n.toLocaleString('es-AR', { maximumFractionDigits: 2 }));
-/** Para pegar en Excel / Sheets en castellano: sin separador de miles, coma decimal */
-const excelMonto = (n?: number | null) => (n == null ? '' : String(n).replace('.', ','));
 
 export default function Logistica() {
   const { lista, codeIdx, crear, actualizar, oper, editar, setEditar, setDetalle } = useStore();
@@ -36,7 +27,6 @@ export default function Logistica() {
   const [env, setEnv] = useState('ANDREANI');
   const [notas, setNotas] = useState('');
   const [monto, setMonto] = useState('');
-  const [tablaMsg, setTablaMsg] = useState('');
   const [seg, setSeg] = useState('');
   const [nuevos, setNuevos] = useState<string[]>([]);
   const [segMsg, setSegMsg] = useState('');
@@ -164,25 +154,6 @@ export default function Logistica() {
   const faltaPasar = cargados.filter((o) => segsDe(o).length > 0 && !o.seg_pasado_at);
   const faltaCobrar = cargados.filter((o) => !o.pagado_at);
   const visibles = falta === 'seg' ? faltaPasar : falta === 'pago' ? faltaCobrar : cargados;
-
-  // Tabla de envíos de Tania / Magali (del más viejo al más nuevo)
-  const periodo = ({ 0: 'hoy', [-1]: 'ayer', 7: 'últimos 7 días', 30: 'últimos 30 días' } as Record<number, string>)[dias] || '';
-  const porVend = useMemo(() => TABLA_VEND.map(({ nombre, es }) => {
-    const filas = cargados.filter((o) => es(o.vendedora)).sort((a, b) => a.creado_at.localeCompare(b.creado_at));
-    return {
-      nombre, filas,
-      total: filas.reduce((s, o) => s + (o.monto_envio || 0), 0),
-      sinMonto: filas.filter((o) => o.monto_envio == null).length,
-    };
-  }), [cargados]);
-  const copiarVend = async (nombre: string, filas: Orden[], total: number) => {
-    const txt = [
-      'FECHA\tVENDEDORA\tCLIENTE\tPEDIDO\tENVÍO\tMONTO ENVÍO',
-      ...filas.map((o) => [fDate(o.fecha), nombre, o.cliente, (o.items || []).join(' | '), o.envio, excelMonto(o.monto_envio)].join('\t')),
-      ['', '', '', '', 'TOTAL', excelMonto(total)].join('\t'),
-    ].join('\n');
-    setTablaMsg((await copiar(txt)) ? `✓ Copiada la tabla de ${nombre} (${plural(filas.length, 'pedido', 'pedidos')}). Pegala en Excel o Google Sheets.` : 'No se pudo copiar.');
-  };
 
   const tildar = async (o: Orden, campo: 'seg_pasado' | 'pagado', si: boolean) => {
     const e = await actualizar(o.id, si
@@ -320,42 +291,6 @@ export default function Logistica() {
         ) : <div className="empty">{cargados.length ? '¡Nada pendiente! Están todos al día.' : 'Todavía no hay pedidos cargados en este período.'}</div>}
       </div>
 
-      <div className="card">
-        <div className="row">
-          <h2>Envíos por vendedora</h2><span className="sp" />
-          <span className="sub" style={{ margin: 0 }}>Mismo período que “Pedidos cargados” ({periodo})</span>
-        </div>
-        {tablaMsg && <p className="sub">{tablaMsg}</p>}
-        {porVend.map(({ nombre, filas, total, sinMonto }) => (
-          <div key={nombre} style={{ marginTop: 14 }}>
-            <div className="row">
-              <h3 style={{ margin: 0 }}>{nombre}</h3>
-              <span className="sub" style={{ margin: 0 }}>
-                {plural(filas.length, 'pedido', 'pedidos')} · total envío <b>{verMonto(total)}</b>
-                {sinMonto ? ` · ${sinMonto} sin monto` : ''}
-              </span>
-              <span className="sp" />
-              <button type="button" disabled={!filas.length} onClick={() => copiarVend(nombre, filas, total)}>Copiar para Excel / Sheets</button>
-            </div>
-            {filas.length ? (
-              <table className="stack">
-                <thead><tr><th>Fecha</th><th>Cliente</th><th>Pedido</th><th>Envío</th><th>Monto envío</th></tr></thead>
-                <tbody>
-                  {filas.map((o) => (
-                    <tr key={o.id} onClick={() => setDetalle(o.id)}>
-                      <td data-l="Fecha" className="h">{fDate(o.fecha)}</td>
-                      <td data-l="Cliente"><b>{o.cliente}</b></td>
-                      <td data-l="Pedido" className="small">{(o.items || []).join(' | ')}</td>
-                      <td data-l="Envío">{o.envio}</td>
-                      <td data-l="Monto envío" className="n">{o.monto_envio == null ? <span className="tb pend">falta</span> : verMonto(o.monto_envio)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : <div className="empty">Sin pedidos de {nombre} en este período.</div>}
-          </div>
-        ))}
-      </div>
     </section>
   );
 }

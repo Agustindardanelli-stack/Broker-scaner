@@ -9,10 +9,11 @@ import Logistica from './Logistica';
 import Deposito from './Deposito';
 import Tablero from './Tablero';
 import Andreani from './Andreani';
+import Vendedoras, { esDeTablaVend } from './Vendedoras';
 import Detalle from './Detalle';
 import { Modal } from './ui';
 
-const VISTAS = ['logistica', 'deposito', 'andreani', 'panel'] as const;
+const VISTAS = ['logistica', 'deposito', 'andreani', 'vendedoras', 'panel'] as const;
 type Vista = (typeof VISTAS)[number];
 
 export default function App() {
@@ -65,12 +66,14 @@ function Principal({ soloDeposito }: { soloDeposito: boolean }) {
     logistica: lista.filter((o) => isToday(o.creado_at)).length,
     deposito: lista.filter((o) => o.estado === 'pendiente' || o.estado === 'preparado').length,
     andreani: '',
+    vendedoras: lista.filter((o) => esDeTablaVend(o) && isToday(o.creado_at)).length,
     panel: lista.filter((o) => o.estado === 'despachado' && isToday(o.despachado_at)).length,
   };
   const todas: [Vista, string, string][] = [
     ['logistica', '1 · Logística', 'pedidos cargados hoy'],
     ['deposito', '2 · Depósito', 'por preparar'],
     ['andreani', 'Excel Andreani', 'paquetería'],
+    ['vendedoras', 'Tania y Magali', 'envíos cargados hoy'],
     ['panel', 'Tablero', 'enviados hoy'],
   ];
   const est = todas.filter(([v]) => !soloDeposito || v === 'deposito');
@@ -104,6 +107,7 @@ function Principal({ soloDeposito }: { soloDeposito: boolean }) {
         {vista === 'logistica' && !soloDeposito && <Logistica />}
         {vista === 'deposito' && <Deposito />}
         {vista === 'andreani' && !soloDeposito && <Andreani />}
+        {vista === 'vendedoras' && !soloDeposito && <Vendedoras />}
         {vista === 'panel' && !soloDeposito && <Tablero />}
       </main>
 
