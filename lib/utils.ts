@@ -75,6 +75,13 @@ export function tstate(o: Orden) {
 }
 
 let actx: AudioContext | null = null;
+/** El mismo contexto de audio para todos los sonidos (una vez que se destraba con un clic, sirve para todos) */
+export function audioCtx(): AudioContext {
+  const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  actx = actx || new AC();
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
 export function beep(ok: boolean) {
   try {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -109,33 +116,21 @@ export function hablar(texto: string): boolean {
 // Las voces cargan de a poco: pedirlas temprano para que estén cuando llegue el primer aviso
 if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.getVoices();
 
-/** Sirena y después la voz: "¡Nuevo pedido! ¡Nuevo pedido! Para Juan Pérez." */
-export function sonarNuevo(clientes: string[] = []) {
-  const dura = sirena();
-  const nombres = clientes.map((c) => c.trim()).filter(Boolean);
-  let texto = '¡Nuevo pedido! ¡Nuevo pedido!';
-  if (nombres.length === 1) texto += ` Para ${nombres[0]}.`;
-  else if (nombres.length > 1) {
-    const lista = nombres.slice(0, 3);
-    texto = `¡${nombres.length} pedidos nuevos! Para ${lista.slice(0, -1).join(', ')} y ${lista[lista.length - 1]}${nombres.length > 3 ? ', y más' : ''}.`;
-  }
-  setTimeout(() => { hablar(texto); }, dura * 1000 + 150);
+/** Compresor fuerte: deja subir la ganancia más allá de lo normal sin que el sonido se rompa */
+export function salidaFuerte(ctx: AudioContext): DynamicsCompressorNode {
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -24; comp.knee.value = 6; comp.ratio.value = 12; comp.attack.value = 0.002; comp.release.value = 0.2;
+  comp.connect(ctx.destination);
+  return comp;
 }
 
-/**
- * Sirena que sube y baja (unos 3 s). Pasa por un compresor para poder subirle la ganancia
- * más allá de lo normal sin que se rompa el sonido: así suena más fuerte. Devuelve cuánto dura.
- */
-function sirena(): number {
+/** Sirena que sube y baja (unos 3 s), bien fuerte. Devuelve cuánto dura. */
+export function sirena(): number {
   const vueltas = 4, d = 0.75;
   try {
-    const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    actx = actx || new AC();
-    if (actx.state === 'suspended') actx.resume();
+    actx = audioCtx();
     const t = actx.currentTime;
-    const comp = actx.createDynamicsCompressor();
-    comp.threshold.value = -24; comp.knee.value = 6; comp.ratio.value = 12; comp.attack.value = 0.002; comp.release.value = 0.2;
-    comp.connect(actx.destination);
+    const comp = salidaFuerte(actx);
     const o = actx.createOscillator(), g = actx.createGain();
     o.connect(g); g.connect(comp);
     o.type = 'sawtooth';

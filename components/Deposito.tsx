@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useStore } from '@/lib/store';
 import type { Orden } from '@/lib/types';
-import { EST, ahora, copiar, daysAgo, esAndreani, esBigger, fDate, fT, hoy, isToday, key, norm, plural, segsDe, sonarNuevo, ymd } from '@/lib/utils';
+import { EST, ahora, copiar, daysAgo, esAndreani, esBigger, fDate, fT, hoy, isToday, key, norm, plural, segsDe, ymd } from '@/lib/utils';
+import { sonarNuevo } from '@/lib/voz';
 import { Items, LimiteMl, Modal, Resultado, useResultado } from './ui';
 
 /** Hora en que pasan a retirar (Andreani, colecta de Mercado Envíos y Flex) */
