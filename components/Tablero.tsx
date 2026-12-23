@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import type { Orden } from '@/lib/types';
 import { EST, copiar, daysAgo, fDate, fT, hoy, key, plural, segsDe } from '@/lib/utils';
 import { TBadge } from './ui';
+import Estadisticas from './Estadisticas';
 
 /** Trae TODOS los pedidos de la base (de a 1000) y baja un archivo que abre Excel */
 async function descargarCopia(): Promise<string> {
@@ -82,6 +83,8 @@ export default function Tablero() {
   };
 
   return (
+    <>
+    <Estadisticas />
     <section className="card">
       <h2>Todos los pedidos</h2>
       <p className="sub">Tocá un pedido para ver el detalle, quién lo hizo y a qué hora.</p>
@@ -120,5 +123,6 @@ export default function Tablero() {
       </table>
       {!rows.length && <div className="empty">{status === 'conectando' ? 'Cargando…' : lista.length ? 'Ningún pedido coincide.' : 'Todavía no hay pedidos. Empezá cargando uno en Logística.'}</div>}
     </section>
+    </>
   );
 }

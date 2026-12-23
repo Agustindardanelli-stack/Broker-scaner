@@ -176,6 +176,32 @@ h3 { margin: 0 0 6px; font-size: 22px; line-height: 1.2; }
 .dbot { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; align-items: start; }
 .dbot .card.inc { border: 2px solid var(--dep); background: color-mix(in srgb, var(--dep) 8%, var(--card)); }
 
+/* Gráficos de ventas: una sola serie (azul), grilla y ejes discretos */
+.est { --s1: light-dark(#257de0, #338ced); --grid: light-dark(#e7e7e7, #303030); --axis: light-dark(#c2c2c2, #474747); }
+.viz { margin: 18px 0 0; }
+.viz figcaption { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; font-size: 17px; }
+.vizrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 8px 28px; }
+.hb { display: flex; flex-direction: column; gap: 6px; }
+.hbr { display: grid; grid-template-columns: minmax(110px, 38%) minmax(0, 1fr); gap: 10px; align-items: center; min-height: 28px; }
+.hbl { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hbt { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.hbt i { display: block; height: 14px; min-width: 3px; background: var(--s1); border-radius: 0 4px 4px 0; flex: none; max-width: calc(100% - 76px); }
+.hbr:hover .hbt i { filter: brightness(1.15); }
+.hbv { font-size: 14px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; } .hbv small { color: var(--mut); font-weight: 500; }
+.cols { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+.yax { display: flex; flex-direction: column; justify-content: space-between; height: 200px; font-size: 12px; color: var(--mut); text-align: right; font-variant-numeric: tabular-nums; line-height: 1; }
+.plot { position: relative; }
+.plot .gl { position: absolute; inset: 0 0 auto; height: 200px; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+.plot .gl i { display: block; height: 1px; background: var(--grid); } .plot .gl i:last-child { background: var(--axis); }
+.bars { position: relative; height: 200px; display: flex; align-items: flex-end; gap: 2px; }
+.bars .c { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; cursor: default; border-radius: 4px; }
+.bars .c i { display: block; width: min(100%, 22px); background: var(--s1); border-radius: 4px 4px 0 0; min-height: 0; }
+.bars .c.on { background: color-mix(in srgb, var(--s1) 12%, transparent); } .bars .c.on i { filter: brightness(1.15); }
+.bars .c:focus-visible { outline: 3px solid var(--retI); outline-offset: 1px; }
+.xax { display: flex; gap: 2px; margin-top: 4px; } .xax span { flex: 1; font-size: 11px; color: var(--mut); white-space: nowrap; overflow: visible; text-align: center; }
+.tip { position: absolute; top: -6px; transform: translate(-50%, -100%); background: var(--ink); color: var(--bg); border-radius: 8px; padding: 6px 10px; font-size: 13px; white-space: nowrap; pointer-events: none; z-index: 2; }
+.tip b { display: block; }
+
 /* Testeo de color */
 .tb { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .tb.ok { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
