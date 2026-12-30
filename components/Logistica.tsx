@@ -6,6 +6,7 @@ import BotonImprimir, { imprimirPedidos } from './Botonimprimir';
 import { BIGGER, ahora, beep, daysAgo, fT, hoy, isToday, ymd, norm, plural, segsDe, up } from '@/lib/utils';
 import { PedidoCard } from './ui';
 import MercadoLibre from './MercadoLibre';
+import { celularWa, linkWhatsApp } from '@/lib/whatsapp';
 
 const VENDEDORAS = ['MAGA', 'ML FLEX', 'ML', 'TN', 'TANIA'];
 
@@ -27,6 +28,7 @@ export default function Logistica() {
   const [env, setEnv] = useState('ANDREANI');
   const [notas, setNotas] = useState('');
   const [monto, setMonto] = useState('');
+  const [tel, setTel] = useState('');
   const [seg, setSeg] = useState('');
   const [nuevos, setNuevos] = useState<string[]>([]);
   const [segMsg, setSegMsg] = useState('');
@@ -63,15 +65,23 @@ export default function Logistica() {
     if (!editar) return;
     setFecha(editar.fecha); setVend(editar.vendedora); setCli(editar.cliente);
     setPed((editar.items || []).join('\n')); setBul(editar.bultos); setEnv(editar.envio);
-    setNotas(editar.notas || ''); setMonto(editar.monto_envio == null ? '' : String(editar.monto_envio).replace('.', ',')); setNuevos([]); setSeg(''); setSegMsg(''); setMsg('');
+    setNotas(editar.notas || ''); setMonto(editar.monto_envio == null ? '' : String(editar.monto_envio).replace('.', ',')); setTel(editar.telefono || ''); setNuevos([]); setSeg(''); setSegMsg(''); setMsg('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [editar]);
 
   const limpiar = () => {
     setEditar(null);
     setFecha(hoy()); setFechaManual(false); setDia(hoy());
-    setCli(''); setPed(''); setBul(1); setEnv('ANDREANI'); setNotas(''); setMonto(''); setNuevos([]); setSeg(''); setSegMsg('');
+    setCli(''); setPed(''); setBul(1); setEnv('ANDREANI'); setNotas(''); setMonto(''); setTel(''); setNuevos([]); setSeg(''); setSegMsg('');
   };
+
+  // Si el cliente ya compró antes con celular, se completa solo
+  const telAnterior = useMemo(() => {
+    const c = up(cli);
+    if (!c) return '';
+    return lista.find((o) => o.cliente === c && o.telefono && o.id !== editar?.id)?.telefono || '';
+  }, [cli, lista, editar]);
+  useEffect(() => { if (!editar && telAnterior && !tel) setTel(telAnterior); }, [telAnterior]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const viejos = editar ? segsDe(editar) : [];
   const totalSegs = viejos.length + nuevos.length;
@@ -119,6 +129,8 @@ export default function Logistica() {
       fecha: fecha || hoy(), vendedora: up(vend), cliente: up(cli), items,
       bultos: Math.max(1, Math.min(99, bul || 1)), envio: env, notas: notas.trim().slice(0, 200),
       monto_envio: leerMonto(monto),
+      // Solo se manda si hay celular (o si se borró uno que había): así anda aunque falte correr whatsapp.sql
+      ...(tel.trim() || editar?.telefono ? { telefono: tel.trim() || null } : {}),
     };
     setBusy(true);
     const err = editar
@@ -229,6 +241,10 @@ export default function Logistica() {
                 : '')}
             </span>
           </div>
+          <div className="f"><label htmlFor="pTel">Celular del cliente (WhatsApp)</label>
+            <input id="pTel" type="tel" inputMode="tel" value={tel} onChange={(e) => setTel(e.target.value)} placeholder="Ej: 358 4123456" />
+            {tel.trim() && <span className="sub small">{celularWa(tel) ? '✓ ' + celularWa(tel) : 'Revisalo: tiene que ser código de área + número'}</span>}
+          </div>
           <div className="f w3"><label htmlFor="pNot">Notas para depósito (opcional)</label><input id="pNot" value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Urgente, frágil…" /></div>
         </div>
         <datalist id="lVend">{vends.map((v) => <option key={v} value={v} />)}</datalist>
@@ -278,7 +294,14 @@ export default function Logistica() {
                   : <span className="tb pend">Sin imprimir</span>}
                 {casilla(o, 'pagado', '💲 Pagado')}
                 {segsDe(o).length
-                  ? casilla(o, 'seg_pasado', '📨 Seguimiento pasado')
+                  ? <>
+                    <a className="wa" href={linkWhatsApp(o)} target="_blank" rel="noopener noreferrer"
+                      title={o.telefono ? 'Abre WhatsApp con el mensaje del seguimiento listo para mandar' : 'Sin celular cargado: WhatsApp te pide elegir el contacto'}
+                      onClick={() => { if (!o.seg_pasado_at) tildar(o, 'seg_pasado', true); }}>
+                      📲 WhatsApp{o.telefono ? '' : ' (elegir contacto)'}
+                    </a>
+                    {casilla(o, 'seg_pasado', '📨 Seguimiento pasado')}
+                  </>
                   : <span className="tb" title="Todavía no tiene número de seguimiento">📨 Sin seguimiento aún</span>}
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
                   <input type="checkbox" checked={sel.has(o.id)} onChange={() => marcar(o.id)} /> Seleccionar

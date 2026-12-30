@@ -292,3 +292,7 @@ td.h { white-space: nowrap; } td.n { text-align: right; }
 .fl .lleva .nt { font-size: 13px; background: color-mix(in srgb, var(--dep) 20%, transparent); border-radius: 6px; padding: 4px 8px; }
 .fl .lleva .mono { margin: 0; }
 @media (max-width: 560px) { .fl .lleva { padding-left: 0; } }
+
+/* Botón de WhatsApp para mandar el seguimiento */
+a.wa { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; text-decoration: none; background: #25d366; color: #0b2e17; border: 1px solid #1fb457; }
+a.wa:hover { background: #1fb457; }
