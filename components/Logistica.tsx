@@ -6,6 +6,7 @@ import BotonImprimir, { imprimirPedidos } from './Botonimprimir';
 import { BIGGER, ahora, beep, daysAgo, fT, hoy, isToday, ymd, norm, plural, segsDe, up } from '@/lib/utils';
 import { PedidoCard } from './ui';
 import MercadoLibre from './MercadoLibre';
+import { TABLA_VEND, semana, verMonto } from './Vendedoras';
 import { celularWa, linkWhatsApp } from '@/lib/whatsapp';
 
 const VENDEDORAS = ['MAGA', 'ML FLEX', 'ML', 'TN', 'TANIA'];
@@ -29,6 +30,7 @@ export default function Logistica() {
   const [notas, setNotas] = useState('');
   const [monto, setMonto] = useState('');
   const [tel, setTel] = useState('');
+  const [venta, setVenta] = useState('');
   const [seg, setSeg] = useState('');
   const [nuevos, setNuevos] = useState<string[]>([]);
   const [segMsg, setSegMsg] = useState('');
@@ -65,14 +67,14 @@ export default function Logistica() {
     if (!editar) return;
     setFecha(editar.fecha); setVend(editar.vendedora); setCli(editar.cliente);
     setPed((editar.items || []).join('\n')); setBul(editar.bultos); setEnv(editar.envio);
-    setNotas(editar.notas || ''); setMonto(editar.monto_envio == null ? '' : String(editar.monto_envio).replace('.', ',')); setTel(editar.telefono || ''); setNuevos([]); setSeg(''); setSegMsg(''); setMsg('');
+    setNotas(editar.notas || ''); setMonto(editar.monto_envio == null ? '' : String(editar.monto_envio).replace('.', ',')); setTel(editar.telefono || ''); setVenta(editar.monto_venta == null ? '' : String(editar.monto_venta).replace('.', ',')); setNuevos([]); setSeg(''); setSegMsg(''); setMsg('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [editar]);
 
   const limpiar = () => {
     setEditar(null);
     setFecha(hoy()); setFechaManual(false); setDia(hoy());
-    setCli(''); setPed(''); setBul(1); setEnv('ANDREANI'); setNotas(''); setMonto(''); setTel(''); setNuevos([]); setSeg(''); setSegMsg('');
+    setCli(''); setPed(''); setBul(1); setEnv('ANDREANI'); setNotas(''); setMonto(''); setTel(''); setVenta(''); setNuevos([]); setSeg(''); setSegMsg('');
   };
 
   // Si el cliente ya compró antes con celular, se completa solo
@@ -91,6 +93,16 @@ export default function Logistica() {
   }, [cli, fecha, lista, editar]);
   const [dupOk, setDupOk] = useState(false);
   useEffect(() => { setDupOk(false); }, [repetido?.id]);
+
+  // Tania / Magali: se pide cuánto vendió y el envío, y se muestra lo que lleva vendido en la semana
+  const vendTabla = TABLA_VEND.find((t) => t.es(vend));
+  const esVend = !!vendTabla;
+  const semanaVend = useMemo(() => {
+    if (!vendTabla) return null;
+    const [a, b] = semana();
+    const l = lista.filter((o) => vendTabla.es(o.vendedora) && o.estado !== 'cancelado' && o.fecha >= a && o.fecha <= b);
+    return { nombre: vendTabla.nombre, pedidos: l.length, venta: l.reduce((s, o) => s + (o.monto_venta || 0), 0), envio: l.reduce((s, o) => s + (o.monto_envio || 0), 0) };
+  }, [vendTabla, lista]);
 
   const viejos = editar ? segsDe(editar) : [];
   const totalSegs = viejos.length + nuevos.length;
@@ -142,7 +154,9 @@ export default function Logistica() {
     const body = {
       fecha: fecha || hoy(), vendedora: up(vend), cliente: up(cli), items,
       bultos: Math.max(1, Math.min(99, bul || 1)), envio: env, notas: notas.trim().slice(0, 200),
-      monto_envio: leerMonto(monto),
+      // Monto de venta y de envío: solo para Tania y Magali (a los demás no se les toca lo que tenían)
+      monto_envio: esVend ? leerMonto(monto) : (editar?.monto_envio ?? null),
+      ...(esVend && (venta.trim() || editar?.monto_venta != null) ? { monto_venta: leerMonto(venta) } : {}),
       // Solo se manda si hay celular (o si se borró uno que había): así anda aunque falte correr whatsapp.sql
       ...(tel.trim() || editar?.telefono ? { telefono: tel.trim() || null } : {}),
     };
@@ -241,7 +255,15 @@ export default function Logistica() {
               <option>MERCADO ENVÍOS</option><option>MERCADO ENVÍOS FLEX</option>
             </select>
           </div>
-          <div className="f w1"><label htmlFor="pMonto">Monto envío ($)</label><input id="pMonto" inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} placeholder="Ej: 12.500" /></div>
+          {esVend && <>
+            <div className="f w1"><label htmlFor="pVenta">Monto venta ($)</label><input id="pVenta" inputMode="decimal" value={venta} onChange={(e) => setVenta(e.target.value)} placeholder="Ej: 85.000" /></div>
+            <div className="f w1"><label htmlFor="pMonto">Monto envío ($)</label><input id="pMonto" inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} placeholder="Ej: 12.500" /></div>
+          </>}
+          {semanaVend && (
+            <div className="f w6"><span className="tb ok" style={{ whiteSpace: 'normal', alignSelf: 'flex-start' }}>
+              {semanaVend.nombre} esta semana: {semanaVend.pedidos} {semanaVend.pedidos === 1 ? 'pedido' : 'pedidos'} · vendió {verMonto(semanaVend.venta) || '$ 0'} · envíos {verMonto(semanaVend.envio) || '$ 0'}
+            </span></div>
+          )}
           <div className="f w6"><label htmlFor="pSeg">Seguimiento Andreani · escaneá la etiqueta ({env === BIGGER ? 'Bigger: una sola' : 'una por bulto'})</label>
             <div className="segrow">
               <input id="pSeg" className="mono" value={seg} onChange={(e) => setSeg(e.target.value)} onKeyDown={onSegKey} placeholder="Escaneá o escribí el número y Enter" />
