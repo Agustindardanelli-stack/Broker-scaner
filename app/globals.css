@@ -297,3 +297,12 @@ td.h { white-space: nowrap; } td.n { text-align: right; }
 /* Botón de WhatsApp para mandar el seguimiento */
 a.wa { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; text-decoration: none; background: #25d366; color: #0b2e17; border: 1px solid #1fb457; }
 a.wa:hover { background: #1fb457; }
+
+/* Depósito: qué sacar de la estantería (sumado por producto) */
+.qs { display: flex; flex-direction: column; gap: 4px; }
+.qs-f { border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.qs-f.abierto { border-color: var(--ink); }
+.qs-h { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; background: none; padding: 6px 10px; min-height: 40px; color: inherit; font: inherit; cursor: pointer; }
+.qs-n { flex: none; min-width: 36px; text-align: center; font-size: 18px; background: var(--bg); border-radius: 6px; padding: 2px 6px; }
+.qs-p { flex: 1; min-width: 0; font-weight: 700; font-size: 14px; }
+.qs-d { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 10px 8px 56px; }

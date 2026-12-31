@@ -4,6 +4,7 @@ import { useStore } from '@/lib/store';
 import type { Orden } from '@/lib/types';
 import { EST, ahora, copiar, daysAgo, esAndreani, esBigger, fDate, fT, hoy, isToday, key, norm, plural, segsDe, ymd } from '@/lib/utils';
 import { sonarNuevo } from '@/lib/voz';
+import QueSacar from './QueSacar';
 import { Items, LimiteMl, Modal, Resultado, useResultado } from './ui';
 
 /** Hora en que pasan a retirar (Andreani, colecta de Mercado Envíos y Flex) */
@@ -72,7 +73,7 @@ export default function Deposito() {
   const verItems = (id: string) => setAbiertos((a) => { const n = new Set(a); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [pick, setPick] = useState<string | null>(null);
   const [pq, setPq] = useState('');
-  const [tab, setTab] = useState<'tablero' | 'env'>('tablero');
+  const [tab, setTab] = useState<'tablero' | 'sacar' | 'env'>('tablero');
   const [per, setPer] = useState(0); // 0 = hoy, -1 = ayer, 7 = últimos 7 días
   const [eq, setEq] = useState('');
   const [cmsg, setCmsg] = useState('');
@@ -413,6 +414,7 @@ export default function Deposito() {
 
       <div className="chips" style={{ margin: '16px 0 0' }}>
         <button type="button" className={tab === 'tablero' ? 'on' : ''} onClick={() => setTab('tablero')}>Tablero ({todosPend.length})</button>
+        <button type="button" className={tab === 'sacar' ? 'on' : ''} onClick={() => setTab('sacar')}>📋 Qué sacar</button>
         <button type="button" className={tab === 'env' ? 'on' : ''} onClick={() => setTab('env')}>Enviados</button>
       </div>
 
@@ -439,6 +441,8 @@ export default function Deposito() {
           </div>
         </div>
       )}
+
+      {tab === 'sacar' && <QueSacar ordenes={todosPend} onVer={setDetalle} />}
 
       {tab === 'env' && (
         <div className="card" style={{ marginTop: 10 }}>
