@@ -83,6 +83,15 @@ export default function Logistica() {
   }, [cli, lista, editar]);
   useEffect(() => { if (!editar && telAnterior && !tel) setTel(telAnterior); }, [telAnterior]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Pedido repetido: el mismo cliente ya tiene un pedido cargado ese día
+  const repetido = useMemo(() => {
+    const c = up(cli);
+    if (!c || editar) return null;
+    return lista.find((o) => o.cliente === c && o.estado !== 'cancelado' && (o.fecha === fecha || isToday(o.creado_at))) || null;
+  }, [cli, fecha, lista, editar]);
+  const [dupOk, setDupOk] = useState(false);
+  useEffect(() => { setDupOk(false); }, [repetido?.id]);
+
   const viejos = editar ? segsDe(editar) : [];
   const totalSegs = viejos.length + nuevos.length;
 
@@ -115,6 +124,11 @@ export default function Logistica() {
     if (busy) return;
     const items = ped.split('\n').map((s) => s.replace(/^[\s•\-*]+/, '').trim()).filter(Boolean).map(up);
     if (!up(cli) || !items.length) { setMsg('Falta el cliente o el pedido.'); return; }
+    if (repetido && !dupOk) {
+      setDupOk(true);
+      setMsg(`⚠ ${repetido.cliente} ya tiene un pedido cargado ${fT(repetido.creado_at)}. Si es otro pedido distinto, tocá guardar de nuevo.`);
+      return;
+    }
     let lista2 = nuevos;
     if (seg.trim()) {
       const c = norm(seg);
@@ -208,7 +222,14 @@ export default function Logistica() {
         <div className="grid">
           <div className="f w1"><label htmlFor="pFecha">Fecha</label><input id="pFecha" type="date" value={fecha} onChange={(e) => { setFecha(e.target.value); setFechaManual(e.target.value !== hoy()); }} required /></div>
           <div className="f"><label htmlFor="pVend">Vendedora / canal</label><input id="pVend" list="lVend" value={vend} onChange={(e) => setVend(e.target.value)} placeholder="MAGA, TN, ML FLEX…" required /></div>
-          <div className="f w3"><label htmlFor="pCli">Nombre y apellido del cliente</label><input id="pCli" ref={cliRef} list="lCli" value={cli} onChange={(e) => setCli(e.target.value)} placeholder="Ej: Jose Briceño" required className="upper" /></div>
+          <div className="f w3"><label htmlFor="pCli">Nombre y apellido del cliente</label><input id="pCli" ref={cliRef} list="lCli" value={cli} onChange={(e) => setCli(e.target.value)} placeholder="Ej: Jose Briceño" required className="upper" />
+            {repetido && (
+              <span className="tb pend" style={{ whiteSpace: 'normal' }}>
+                ⚠ Ya tiene un pedido cargado {fT(repetido.creado_at)} ({(repetido.items || []).length} prod.) ·{' '}
+                <button type="button" className="lnk" onClick={() => setDetalle(repetido.id)}>verlo</button>
+              </span>
+            )}
+          </div>
           <div className="f w6"><label htmlFor="pPed">Pedido (un producto por renglón)</label>
             <textarea id="pPed" value={ped} onChange={(e) => setPed(e.target.value)} required
               placeholder={'1 KIT REVESTIK PISOS X 30KG, COLOR – CAFÉ IRLANDES – 2166\n1 KIT REVESTIK PISOS X 15KG, COLOR – CAFÉ IRLANDES – 2166'} />
