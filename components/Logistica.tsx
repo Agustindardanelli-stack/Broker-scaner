@@ -262,7 +262,7 @@ export default function Logistica() {
           {semanaVend && (
             <div className="f w6">
               <span className="sub small">{semanaVend.nombre} esta semana: {semanaVend.pedidos} {semanaVend.pedidos === 1 ? 'pedido' : 'pedidos'} · envíos {verMonto(semanaVend.envio) || '$ 0'}</span>
-              <Meta venta={semanaVend.venta} />
+              <Meta vendedora={semanaVend.nombre} venta={semanaVend.venta} />
             </div>
           )}
           <div className="f w6"><label htmlFor="pSeg">Seguimiento Andreani · escaneá la etiqueta ({env === BIGGER ? 'Bigger: una sola' : 'una por bulto'})</label>

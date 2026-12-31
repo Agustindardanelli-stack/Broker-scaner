@@ -1,6 +1,7 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useStore } from '@/lib/store';
+import { guardarMeta, metaDe, useMetas } from '@/lib/metas';
 import type { Orden } from '@/lib/types';
 import { copiar, fDate, hoy, plural, up, ymd } from '@/lib/utils';
 
@@ -9,22 +10,57 @@ export const TABLA_VEND = [
   { nombre: 'TANIA', es: (v: string) => up(v).startsWith('TANIA') },
   { nombre: 'MAGALI', es: (v: string) => up(v).startsWith('MAGA') },
 ];
-/** Meta de ventas de cada vendedora, por semana (lunes a domingo) */
-export const META_SEMANAL = 12_000_000;
+/** "12.000.000" / "12 millones" / "$ 12000000" → 12000000 */
+const leerMeta = (t: string) => {
+  const x = t.toLowerCase();
+  const n = parseFloat(x.replace(/[^\d,]/g, '').replace(',', '.'));
+  if (!Number.isFinite(n)) return null;
+  return Math.round(/mill|m\b/.test(x) && n < 1000 ? n * 1_000_000 : n);
+};
 
-/** Barra de avance hacia la meta semanal */
-export function Meta({ venta }: { venta: number }) {
-  const pct = Math.min(100, Math.round((venta / META_SEMANAL) * 100));
-  const llego = venta >= META_SEMANAL;
-  const falta = META_SEMANAL - venta;
+/** Barra de avance hacia la meta semanal de una vendedora, con el botón para cambiarla */
+export function Meta({ vendedora, venta, editable = false }: { vendedora: string; venta: number; editable?: boolean }) {
+  const { oper } = useStore();
+  const metas = useMetas();
+  const meta = metaDe(metas, vendedora);
+  const [cambiando, setCambiando] = useState(false);
+  const [txt, setTxt] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const pct = Math.min(100, Math.round((venta / meta) * 100));
+  const llego = venta >= meta;
+
+  const guardar = async (e: FormEvent) => {
+    e.preventDefault();
+    const n = leerMeta(txt);
+    if (!n || n < 1000) { setErr('Escribí un monto, por ejemplo 12.000.000'); return; }
+    setBusy(true);
+    const e2 = await guardarMeta(vendedora, n, oper);
+    setBusy(false);
+    if (e2) { setErr(e2); return; }
+    setCambiando(false); setErr('');
+  };
+
   return (
-    <div className="meta" title={`Meta semanal: ${verMonto(META_SEMANAL)}`}>
+    <div className="meta">
       <div className="row" style={{ gap: 6 }}>
         <b>Meta semanal</b>
-        <span className="sub" style={{ margin: 0 }}>{verMonto(venta) || '$ 0'} de {verMonto(META_SEMANAL)} · {Math.round((venta / META_SEMANAL) * 100)}%</span>
+        <span className="sub" style={{ margin: 0 }}>{verMonto(venta) || '$ 0'} de {verMonto(meta)} · {Math.round((venta / meta) * 100)}%</span>
         <span className="sp" />
-        {llego ? <span className="tb ok">🎯 ¡Llegó a la meta!</span> : <span className="tb pend">Faltan {verMonto(falta)}</span>}
+        {llego ? <span className="tb ok">🎯 ¡Llegó a la meta!</span> : <span className="tb pend">Faltan {verMonto(meta - venta)}</span>}
+        {editable && !cambiando && (
+          <button type="button" className="ghost" onClick={() => { setTxt(meta.toLocaleString('es-AR')); setErr(''); setCambiando(true); }}>✏️ Cambiar meta</button>
+        )}
       </div>
+      {cambiando && (
+        <form className="row" style={{ gap: 6, marginTop: 6 }} onSubmit={guardar}>
+          <label htmlFor={'meta-' + vendedora} className="sub" style={{ margin: 0 }}>Nueva meta de {vendedora} por semana ($)</label>
+          <input id={'meta-' + vendedora} inputMode="decimal" value={txt} onChange={(e) => setTxt(e.target.value)} style={{ maxWidth: 180 }} autoFocus />
+          <button type="submit" className="pri" disabled={busy}>Guardar</button>
+          <button type="button" onClick={() => setCambiando(false)}>Cancelar</button>
+          {err && <span className="tb bad" style={{ whiteSpace: 'normal' }}>{err}</span>}
+        </form>
+      )}
       <div className={`barra ${llego ? 'lleno' : ''}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: pct + '%' }} /></div>
     </div>
   );
@@ -124,7 +160,7 @@ export default function Vendedoras() {
             <span className="sp" />
             <button type="button" disabled={!filas.length} onClick={() => copiarVend(nombre, filas, total, venta)}>Copiar para Excel / Sheets</button>
           </div>
-          {(per === 'semana' || per === 'pasada') && <Meta venta={venta} />}
+          {(per === 'semana' || per === 'pasada') && <Meta vendedora={nombre} venta={venta} editable={per === 'semana'} />}
           {filas.length ? (
             <table className="stack" style={{ marginTop: 10 }}>
               <thead><tr><th>Fecha</th><th>Cliente</th><th>Pedido</th><th>Envío</th><th>Venta</th><th>Monto envío</th></tr></thead>
