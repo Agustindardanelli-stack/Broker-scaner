@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import { Archivo, JetBrains_Mono } from 'next/font/google';
+// Fuentes dentro del proyecto (no se bajan de Google al publicar: así el build de Vercel no falla por eso)
+import '@fontsource/archivo/latin-500.css';
+import '@fontsource/archivo/latin-700.css';
+import '@fontsource/archivo/latin-800.css';
+import '@fontsource/jetbrains-mono/latin-500.css';
+import '@fontsource/jetbrains-mono/latin-700.css';
 import './globals.css';
-
-const archivo = Archivo({ subsets: ['latin'], weight: ['500', '700', '800'], variable: '--f-sans' });
-const mono = JetBrains_Mono({ subsets: ['latin'], weight: ['500', '700'], variable: '--f-mono' });
 
 export const metadata: Metadata = {
   title: 'Broker · Pedidos y envíos',
@@ -14,7 +16,7 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="es" className={`${archivo.variable} ${mono.variable}`}>
+    <html lang="es">
       <body>{children}</body>
     </html>
   );

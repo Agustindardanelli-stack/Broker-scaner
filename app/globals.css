@@ -1,6 +1,7 @@
 /* Broker · Pedidos y envíos
    Violeta = Logística, ámbar = Depósito, azul = Retiro. Fuentes: Archivo + JetBrains Mono */
 :root {
+  --f-sans: 'Archivo'; --f-mono: 'JetBrains Mono';
   color-scheme: light dark;
   --bg: light-dark(#f4f2ee, #121315);
   --card: light-dark(#fff, #1c1d20);
