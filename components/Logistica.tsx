@@ -6,7 +6,7 @@ import BotonImprimir, { imprimirPedidos } from './Botonimprimir';
 import { BIGGER, ahora, beep, daysAgo, fT, hoy, isToday, ymd, norm, plural, segsDe, up } from '@/lib/utils';
 import { PedidoCard } from './ui';
 import MercadoLibre from './MercadoLibre';
-import { TABLA_VEND, semana, verMonto } from './Vendedoras';
+import { Meta, TABLA_VEND, semana, verMonto } from './Vendedoras';
 import { celularWa, linkWhatsApp } from '@/lib/whatsapp';
 
 const VENDEDORAS = ['MAGA', 'ML FLEX', 'ML', 'TN', 'TANIA'];
@@ -260,9 +260,10 @@ export default function Logistica() {
             <div className="f w1"><label htmlFor="pMonto">Monto envío ($)</label><input id="pMonto" inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} placeholder="Ej: 12.500" /></div>
           </>}
           {semanaVend && (
-            <div className="f w6"><span className="tb ok" style={{ whiteSpace: 'normal', alignSelf: 'flex-start' }}>
-              {semanaVend.nombre} esta semana: {semanaVend.pedidos} {semanaVend.pedidos === 1 ? 'pedido' : 'pedidos'} · vendió {verMonto(semanaVend.venta) || '$ 0'} · envíos {verMonto(semanaVend.envio) || '$ 0'}
-            </span></div>
+            <div className="f w6">
+              <span className="sub small">{semanaVend.nombre} esta semana: {semanaVend.pedidos} {semanaVend.pedidos === 1 ? 'pedido' : 'pedidos'} · envíos {verMonto(semanaVend.envio) || '$ 0'}</span>
+              <Meta venta={semanaVend.venta} />
+            </div>
           )}
           <div className="f w6"><label htmlFor="pSeg">Seguimiento Andreani · escaneá la etiqueta ({env === BIGGER ? 'Bigger: una sola' : 'una por bulto'})</label>
             <div className="segrow">

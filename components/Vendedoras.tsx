@@ -9,6 +9,27 @@ export const TABLA_VEND = [
   { nombre: 'TANIA', es: (v: string) => up(v).startsWith('TANIA') },
   { nombre: 'MAGALI', es: (v: string) => up(v).startsWith('MAGA') },
 ];
+/** Meta de ventas de cada vendedora, por semana (lunes a domingo) */
+export const META_SEMANAL = 12_000_000;
+
+/** Barra de avance hacia la meta semanal */
+export function Meta({ venta }: { venta: number }) {
+  const pct = Math.min(100, Math.round((venta / META_SEMANAL) * 100));
+  const llego = venta >= META_SEMANAL;
+  const falta = META_SEMANAL - venta;
+  return (
+    <div className="meta" title={`Meta semanal: ${verMonto(META_SEMANAL)}`}>
+      <div className="row" style={{ gap: 6 }}>
+        <b>Meta semanal</b>
+        <span className="sub" style={{ margin: 0 }}>{verMonto(venta) || '$ 0'} de {verMonto(META_SEMANAL)} · {Math.round((venta / META_SEMANAL) * 100)}%</span>
+        <span className="sp" />
+        {llego ? <span className="tb ok">🎯 ¡Llegó a la meta!</span> : <span className="tb pend">Faltan {verMonto(falta)}</span>}
+      </div>
+      <div className={`barra ${llego ? 'lleno' : ''}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: pct + '%' }} /></div>
+    </div>
+  );
+}
+
 export const esDeTablaVend = (o: Orden) => TABLA_VEND.some((t) => t.es(o.vendedora));
 
 export const verMonto = (n?: number | null) => (n == null ? '' : '$ ' + n.toLocaleString('es-AR', { maximumFractionDigits: 2 }));
@@ -103,6 +124,7 @@ export default function Vendedoras() {
             <span className="sp" />
             <button type="button" disabled={!filas.length} onClick={() => copiarVend(nombre, filas, total, venta)}>Copiar para Excel / Sheets</button>
           </div>
+          {(per === 'semana' || per === 'pasada') && <Meta venta={venta} />}
           {filas.length ? (
             <table className="stack" style={{ marginTop: 10 }}>
               <thead><tr><th>Fecha</th><th>Cliente</th><th>Pedido</th><th>Envío</th><th>Venta</th><th>Monto envío</th></tr></thead>
