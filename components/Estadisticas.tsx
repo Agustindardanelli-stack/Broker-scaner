@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '@/lib/store';
 import type { Orden } from '@/lib/types';
-import { daysAgo, esAndreani, esBigger, hoy, plural, up } from '@/lib/utils';
+import { daysAgo, esAndreani, esBigger, hoy, plural, up, ymd } from '@/lib/utils';
 
 type Per = '7' | '30' | 'mes' | '90';
 const PERIODOS: [Per, string][] = [['7', '7 días'], ['30', '30 días'], ['mes', 'Este mes'], ['90', '90 días']];
@@ -49,6 +49,20 @@ function agrupar(l: Orden[], por: (o: Orden) => string, max = 7): Fila[] {
   if (t.length <= max) return t;
   const resto = t.slice(max - 1);
   return [...t.slice(0, max - 1), { nombre: `Otros (${resto.length})`, pedidos: resto.reduce((s, f) => s + f.pedidos, 0), bultos: resto.reduce((s, f) => s + f.bultos, 0) }];
+}
+
+/** "+18% vs …" comparando con el período anterior del mismo largo */
+function variacion(ahora: number, antes: number, contra: string) {
+  if (!antes) return ahora ? `nuevo vs ${contra}` : '';
+  const v = Math.round(((ahora - antes) / antes) * 100);
+  return `${v > 0 ? '▲ +' : v < 0 ? '▼ ' : '= '}${v}% vs ${contra} (${antes})`;
+}
+/** Horas → "5 h" / "1 d 3 h" */
+function duracion(h: number) {
+  if (h < 1) return Math.round(h * 60) + ' min';
+  if (h < 24) return h.toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' h';
+  const d = Math.floor(h / 24);
+  return `${d} d ${Math.round(h - d * 24)} h`;
 }
 
 const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
@@ -104,16 +118,33 @@ export default function Estadisticas() {
     }
     const topProd = [...prods.values()].sort((a, b) => b.pedidos - a.pedidos).slice(0, 8);
     const canales = agrupar(l, (o) => canal(o.vendedora));
+    // Período anterior del mismo largo (para "este mes": el mes pasado hasta el mismo día)
+    let pDesde: string, pHasta: string, contra: string;
+    if (per === 'mes') {
+      const d = new Date(desde + 'T12:00:00'); d.setMonth(d.getMonth() - 1);
+      const h = new Date(hoy() + 'T12:00:00'); h.setMonth(h.getMonth() - 1);
+      pDesde = ymd(d); pHasta = ymd(h); contra = 'mes pasado';
+    } else {
+      const n = Number(per);
+      pDesde = daysAgo(2 * n - 1); pHasta = daysAgo(n); contra = n * 2 <= 120 ? `${n} días anteriores` : '';
+    }
+    const antes = lista.filter((o) => o.fecha >= pDesde && o.fecha <= pHasta && o.estado !== 'cancelado');
+    // Cuánto tarda un pedido desde que se carga hasta que sale
+    const tiempos = l.filter((o) => o.despachado_at).map((o) => (new Date(o.despachado_at!).getTime() - new Date(o.creado_at).getTime()) / 3_600_000).filter((h) => h >= 0 && h < 24 * 30).sort((a, b) => a - b);
+    const mediana = tiempos.length ? tiempos[Math.floor(tiempos.length / 2)] : null;
+    const enElDia = tiempos.filter((h) => h < 24).length;
     return {
+      antes: { pedidos: antes.length, bultos: antes.reduce((s, o) => s + (o.bultos || 0), 0), contra },
+      mediana, enElDia, despachados: tiempos.length,
       l, dias, canales, transportes: agrupar(l, transporte), topProd,
       unidades: [...prods.values()].reduce((s, f) => s + f.pedidos, 0),
       bultos: l.reduce((s, o) => s + (o.bultos || 0), 0),
       cancelados: enPer.length - l.length,
       mejorDia: dias.reduce((a, b) => (b.pedidos > a.pedidos ? b : a), dias[0]),
     };
-  }, [lista, desde]);
+  }, [lista, desde, per]);
 
-  const { l, dias, canales, transportes, topProd, bultos, cancelados, mejorDia, unidades } = datos;
+  const { l, dias, canales, transportes, topProd, bultos, cancelados, mejorDia, unidades, antes, mediana, enElDia, despachados } = datos;
   const maxDia = Math.max(1, ...dias.map((d) => d.pedidos));
   const promedio = dias.length ? l.length / dias.length : 0;
   const cada = Math.ceil(dias.length / 10); // cuántas etiquetas de fecha mostrar abajo
@@ -130,8 +161,9 @@ export default function Estadisticas() {
       <p className="sub" style={{ margin: '4px 0 0' }}>Por fecha del pedido. Los cancelados no se cuentan{cancelados ? ` (${cancelados} en este período)` : ''}.</p>
 
       <div className="kpis">
-        <div className="kpi"><span className="k">PEDIDOS</span><span className="n">{l.length}</span><span className="s">{promedio.toLocaleString('es-AR', { maximumFractionDigits: 1 })} por día</span></div>
-        <div className="kpi"><span className="k">BULTOS</span><span className="n">{bultos}</span><span className="s">{l.length ? (bultos / l.length).toLocaleString('es-AR', { maximumFractionDigits: 1 }) : 0} por pedido</span></div>
+        <div className="kpi"><span className="k">PEDIDOS</span><span className="n">{l.length}</span><span className="s">{promedio.toLocaleString('es-AR', { maximumFractionDigits: 1 })} por día</span>{antes.contra && (antes.pedidos || l.length) ? <span className="s">{variacion(l.length, antes.pedidos, antes.contra)}</span> : null}</div>
+        <div className="kpi"><span className="k">BULTOS</span><span className="n">{bultos}</span><span className="s">{l.length ? (bultos / l.length).toLocaleString('es-AR', { maximumFractionDigits: 1 }) : 0} por pedido</span>{antes.contra && (antes.bultos || bultos) ? <span className="s">{variacion(bultos, antes.bultos, antes.contra)}</span> : null}</div>
+        <div className="kpi" title="La mitad de los pedidos salió en menos de este tiempo, desde que se cargó"><span className="k">TARDA EN SALIR</span><span className="n" style={{ fontSize: 28 }}>{mediana == null ? '—' : duracion(mediana)}</span><span className="s">{despachados ? `${Math.round((enElDia / despachados) * 100)}% sale en menos de 24 h` : 'Todavía no salió ninguno'}</span></div>
         <div className="kpi"><span className="k">CANAL QUE MÁS VENDIÓ</span><span className="n" style={{ fontSize: 28 }}>{canales[0]?.nombre || '—'}</span><span className="s">{canales[0] ? `${plural(canales[0].pedidos, 'pedido', 'pedidos')} · ${Math.round((canales[0].pedidos / l.length) * 100)}%` : ''}</span></div>
         <div className="kpi"><span className="k">MEJOR DÍA</span><span className="n" style={{ fontSize: 28 }}>{mejorDia?.pedidos ? `${diaSemana(mejorDia.dia)} ${fechaCorta(mejorDia.dia)}` : '—'}</span><span className="s">{mejorDia?.pedidos ? plural(mejorDia.pedidos, 'pedido', 'pedidos') : ''}</span></div>
       </div>

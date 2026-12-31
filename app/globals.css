@@ -131,7 +131,7 @@ h3 { margin: 0 0 6px; font-size: 22px; line-height: 1.2; }
 .kpi { text-align: left; display: block; height: auto; border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; background: var(--card); font-weight: 500; }
 .kpi .k { font-size: 13px; font-weight: 700; color: var(--mut); letter-spacing: .04em; }
 .kpi .n { display: block; font-size: 38px; font-weight: 800; line-height: 1.1; }
-.kpi .s { color: var(--mut); }
+.kpi .s { display: block; color: var(--mut); }
 .kpi.bad { border: 2px solid var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--card)); } .kpi.bad .k { color: var(--bad); }
 .kpi.warn { border: 2px solid var(--dep); background: color-mix(in srgb, var(--dep) 12%, var(--card)); } .kpi.warn .k { color: var(--depI); }
 .kpi.okn .n { color: var(--ok); }
